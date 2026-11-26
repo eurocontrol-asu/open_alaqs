@@ -4,6 +4,31 @@ All notable changes to Open-ALAQS are listed here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) loosely; dates are
 ISO 8601.
 
+## [Unreleased]
+
+### Fixed
+
+- GSE application, Emissions Calculator: the gate profiles written to
+  `default_gate_profiles` gave OpenALAQS other GSE and GPU emissions than the
+  ones calculated. Arrival and departure of a category were summed into one row
+  and written twice, once with the arrival time and once with the departure
+  time, so with both assigned the arrival got time 0 (no emissions in
+  OpenALAQS). The values were grams per operation but written as `grams/hour`,
+  and OpenALAQS multiplies the rate by `time` / 60, so a departure with
+  equipment running 20 minutes got a third of its grams. Each category now has
+  its own arrival and departure rows (one for GSE, one for GPU), `time` is the
+  longest operating time of the items and the pollutants are the rate that
+  gives back the calculated grams. The export replaces only the rows it
+  calculated instead of emptying the table, so categories without assignments
+  keep their profiles instead of losing them (OpenALAQS then computes no GSE or
+  GPU emissions for them: no other aircraft group name is close enough for its
+  fallback match). The
+  dialog states the units under the output table. Profiles written by earlier
+  versions of the application should be recalculated.
+- GSE application: the test database `gse_application/tests/example_db.alaqs`
+  had no `gate_emissions_code` column, so the application refused its movements
+  ("missing columns"); a gate type also ended with a line break.
+
 ## [5.4.4] - 2026-11-24
 
 Upgrading a 5.4.3 study: see

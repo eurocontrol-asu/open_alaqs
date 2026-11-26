@@ -16,6 +16,17 @@ from qgis.PyQt.QtWidgets import (
     QVBoxLayout,
 )
 
+# Output column and emission factor field of each pollutant.
+POLLUTANT_FACTORS = (
+    ("co", "CO_g_per_kWh"),
+    ("hc", "HC_g_per_kWh"),
+    ("nox", "NOx_g_per_kWh"),
+    ("sox", "SOx_g_per_kWh"),
+    ("pm10", "PM_g_per_kWh"),
+)
+# Decimals of the rates written to default_gate_profiles.
+RATE_DECIMALS = 4
+
 
 class EmissionsCalculatorDialog(QDialog):
     def __init__(
@@ -69,6 +80,14 @@ class EmissionsCalculatorDialog(QDialog):
         self.table_output = QTableWidget()
         self.table_output.setMaximumHeight(200)  # Make it shorter
         layout.addWidget(self.table_output)
+        lbl_units = QLabel(
+            "time: longest operating time of the assigned equipment (minutes). "
+            "co, hc, nox, sox, pm10: average emission rate over that time "
+            "(grams/hour), as stored in default_gate_profiles. "
+            "Grams per operation = rate x time / 60."
+        )
+        lbl_units.setWordWrap(True)
+        layout.addWidget(lbl_units)
 
         # Export button csv, bottom right
         export_row_csv = QHBoxLayout()
@@ -215,171 +234,85 @@ class EmissionsCalculatorDialog(QDialog):
         finally:
             QApplication.restoreOverrideCursor()
 
-    def calculate_emissions_from_assignments(self):
-        ef_table = [
-            ef.__dict__ if hasattr(ef, "__dict__") else dict(ef) for ef in self.ef_list
-        ]
-        output_rows = {}
+    def _equipment_properties(self, gse_obj):
+        """Type, stage, power and load factor of one item of equipment."""
+        if isinstance(gse_obj, dict):
+            get = gse_obj.get
+        else:
 
+            def get(name, default=None):
+                return getattr(gse_obj, name, default)
+
+        return {
+            "type": get("type", "") or "",
+            "stage": get("Stage", "") or "Stage IIIA",
+            "power": float(get("power", 0) or 0),
+            "load": float(get("load", 1.0) or 1.0),
+        }
+
+    def _emission_factor_row(self, stage, power):
+        for ef in self.ef_list:
+            ef = ef.__dict__ if hasattr(ef, "__dict__") else dict(ef)
+            if ef.get("stage") == stage and self.in_power_range(
+                power, ef.get("power_range", "")
+            ):
+                return ef
+        return None
+
+    def calculate_emissions_from_assignments(self):
+        """Grams per operation for each movement category and equipment class.
+
+        Returns one dict per (gate type, aircraft group, arrival or
+        departure, GSE or GPU), the key of a row of
+        `default_gate_profiles`. `time` is the longest operating time of
+        the items in minutes; the pollutants are the grams emitted by all
+        the items in one operation:
+
+            grams = g/kWh x power x load factor x hours x count x deterioration
+        """
+        rows = {}
         for movement_code, gse_list in self.assignments.items():
             if not gse_list:
                 continue
-            ac_group, gate_type, dep_arr = movement_code.split("/")
-            gse_accum = {
-                "ac_group": ac_group,
-                "gate_type": gate_type,
-                "gse_type": "GSE",
-                "A_min": 0.0,
-                "D_min": 0.0,
-                "CO_g_per_h": 0.0,
-                "HC_g_per_h": 0.0,
-                "NOx_g_per_h": 0.0,
-                "PM_g_per_h": 0.0,
-                "SOx_g_per_h": 0.0,
-                "kWh": 0.0,
-            }
-            gpu_rows = {}
-
+            ac_group, gate_type, op_type = movement_code.split("/")
             for assign in gse_list:
                 if not getattr(assign, "assigned", False):
                     continue
                 gse_obj = getattr(assign, "gse_obj", None)
-                gse_type = ""
-                stage = "Stage IIIA"
-                description = ""
-                power = 0.0
-                load_factor = 1.0
-                if gse_obj:
-                    if isinstance(gse_obj, dict):
-                        gse_type = gse_obj.get("type", "")
-                        stage = gse_obj.get("Stage", "") or "Stage IIIA"
-                        description = gse_obj.get("description", "")
-                        power = float(gse_obj.get("power", 0))
-                        load_factor = float(gse_obj.get("load", 1.0))
-                    else:
-                        gse_type = getattr(gse_obj, "type", "")
-                        stage = getattr(gse_obj, "Stage", "Stage IIIA")
-                        description = getattr(gse_obj, "description", "")
-                        power = float(getattr(gse_obj, "power", 0))
-                        load_factor = float(getattr(gse_obj, "load", 1.0))
-                time = float(getattr(assign, "time", 0))
-                count = int(getattr(assign, "count", 1))
-                deter_factor = float(getattr(assign, "deterioration_factor", 1.0))
-                operation = dep_arr
-                A_min = time if operation == "A" else 0.0
-                D_min = time if operation == "D" else 0.0
-                # Find emission factors row
-                ef_row = None
-                for ef in ef_table:
-                    if ef.get("stage") == stage and self.in_power_range(
-                        power, ef.get("power_range", "")
-                    ):
-                        ef_row = ef
-                        break
-                if not ef_row:
-                    continue  # skip if no factor found (could log)
-                minutes = A_min + D_min
-                hours = minutes / 60.0
-                co = (
-                    float(ef_row.get("CO_g_per_kWh", 0))
-                    * power
-                    * hours
-                    * count
-                    * load_factor
-                    * deter_factor
+                if gse_obj is None:
+                    continue
+                item = self._equipment_properties(gse_obj)
+                minutes = float(getattr(assign, "time", 0) or 0)
+                if minutes <= 0:
+                    continue
+                ef_row = self._emission_factor_row(item["stage"], item["power"])
+                if ef_row is None:
+                    continue  # no emission factor for this stage and power
+                energy_kwh = (
+                    item["power"]
+                    * item["load"]
+                    * minutes
+                    / 60.0
+                    * int(getattr(assign, "count", 1))
+                    * float(getattr(assign, "deterioration_factor", 1.0))
                 )
-                hc = (
-                    float(ef_row.get("HC_g_per_kWh", 0))
-                    * power
-                    * hours
-                    * count
-                    * load_factor
-                    * deter_factor
+                emis_type = "GPU" if item["type"] == "GPU" else "GSE"
+                key = (gate_type, ac_group, op_type, emis_type)
+                row = rows.setdefault(
+                    key,
+                    {
+                        "gate_type": gate_type,
+                        "ac_group": ac_group,
+                        "op_type": op_type,
+                        "emis_type": emis_type,
+                        "time": 0.0,
+                        **{name: 0.0 for name, _ in POLLUTANT_FACTORS},
+                    },
                 )
-                nox = (
-                    float(ef_row.get("NOx_g_per_kWh", 0))
-                    * power
-                    * hours
-                    * count
-                    * load_factor
-                    * deter_factor
-                )
-                pm = (
-                    float(ef_row.get("PM_g_per_kWh", 0))
-                    * power
-                    * hours
-                    * count
-                    * load_factor
-                    * deter_factor
-                )
-                sox = (
-                    float(ef_row.get("SOx_g_per_kWh", 0))
-                    * power
-                    * hours
-                    * count
-                    * load_factor
-                    * deter_factor
-                )
-                kwh = power * hours * count
-                if gse_type == "GPU":
-                    key = (ac_group, gate_type, description)
-                    if key not in gpu_rows:
-                        gpu_rows[key] = {
-                            "ac_group": ac_group,
-                            "gate_type": gate_type,
-                            "gse_type": gse_type,
-                            "A_min": 0.0,
-                            "D_min": 0.0,
-                            "CO_g_per_h": 0.0,
-                            "HC_g_per_h": 0.0,
-                            "NOx_g_per_h": 0.0,
-                            "PM_g_per_h": 0.0,
-                            "SOx_g_per_h": 0.0,
-                            "kWh": 0.0,
-                        }
-                    gpu_rows[key]["A_min"] += A_min
-                    gpu_rows[key]["D_min"] += D_min
-                    gpu_rows[key]["CO_g_per_h"] += co
-                    gpu_rows[key]["HC_g_per_h"] += hc
-                    gpu_rows[key]["NOx_g_per_h"] += nox
-                    gpu_rows[key]["PM_g_per_h"] += pm
-                    gpu_rows[key]["SOx_g_per_h"] += sox
-                    gpu_rows[key]["kWh"] += kwh
-                else:
-                    gse_accum["A_min"] += A_min
-                    gse_accum["D_min"] += D_min
-                    gse_accum["CO_g_per_h"] += co
-                    gse_accum["HC_g_per_h"] += hc
-                    gse_accum["NOx_g_per_h"] += nox
-                    gse_accum["PM_g_per_h"] += pm
-                    gse_accum["SOx_g_per_h"] += sox
-                    gse_accum["kWh"] += kwh
-            # Save rows
-            if gse_accum["A_min"] > 0 or gse_accum["D_min"] > 0:
-                output_rows[(ac_group, gate_type, "GSE")] = gse_accum
-            for k, v in gpu_rows.items():
-                if v["A_min"] > 0 or v["D_min"] > 0:
-                    output_rows[k] = v
-
-        # Convert to list for output (with desired columns)
-        output_list = []
-        for v in output_rows.values():
-            output_list.append(
-                {
-                    "gate_type": v["gate_type"],
-                    "ac_group": v["ac_group"],
-                    "emis_type": v.get("gse_type", ""),
-                    "A_min": round(v["A_min"], 2),
-                    "D_min": round(v["D_min"], 2),
-                    "co": round(v["CO_g_per_h"], 2),
-                    "hc": round(v["HC_g_per_h"], 2),
-                    "nox": round(v["NOx_g_per_h"], 2),
-                    "sox": round(v.get("SOx_g_per_h", 0.0), 2),
-                    "pm10": round(v["PM_g_per_h"], 2),
-                    # "kWh": round(v["kWh"], 2) # kWh still calculated but not included in the output_list
-                }
-            )
-        return output_list
+                row["time"] = max(row["time"], minutes)
+                for name, factor in POLLUTANT_FACTORS:
+                    row[name] += float(ef_row.get(factor, 0) or 0) * energy_kwh
+        return [rows[key] for key in sorted(rows)]
 
     def in_power_range(self, power, power_range_str):
         # Example: '75 <= P < 130'
@@ -394,57 +327,31 @@ class EmissionsCalculatorDialog(QDialog):
         return False
 
     def reconfigure_emissions_table(self):
+        """The rows of `default_gate_profiles`, one per category and class.
+
+        OpenALAQS stores a rate and a time and computes the grams of an
+        operation as rate x time / 60. The rate written is therefore the
+        grams per operation divided by the operating time, so that
+        OpenALAQS gets back the grams per operation computed here.
+        """
         try:
-            # Get the default emissions dict from the calculator
-            emissions = self.calculate_emissions_from_assignments()
-
-            # Adapt the emissions dict to match the OpenALAQS format
             reconfigured_emissions = []
-            idx = 0
-
-            for entry in emissions:
-                print(entry)
-                # First dict based on arrival time
-                dict1 = {
-                    "oid": int(idx + 1),
+            for idx, entry in enumerate(self.calculate_emissions_from_assignments()):
+                hours = entry["time"] / 60.0
+                row = {
+                    "oid": idx + 1,
                     "gate_type": entry["gate_type"],
                     "ac_group": entry["ac_group"],
                     "emis_type": entry["emis_type"],
-                    "time_unit": str("minutes"),
-                    "op_type": str("A"),
-                    "time": float(entry["A_min"]),
-                    "emis_unit": str("grams/hour"),
-                    "co": entry["co"],
-                    "hc": entry["hc"],
-                    "nox": entry["nox"],
-                    "sox": entry["sox"],
-                    "pm10": entry["pm10"],
-                    "source": str("GSE Application"),
+                    "time_unit": "minutes",
+                    "op_type": entry["op_type"],
+                    "time": round(entry["time"], 2),
+                    "emis_unit": "grams/hour",
                 }
-
-                # Second dict based on departure time
-                dict2 = {
-                    "oid": int(idx + 2),
-                    "gate_type": entry["gate_type"],
-                    "ac_group": entry["ac_group"],
-                    "emis_type": entry["emis_type"],
-                    "time_unit": str("minutes"),
-                    "op_type": str("D"),
-                    "time": float(entry["D_min"]),
-                    "emis_unit": str("grams/hour"),
-                    "co": entry["co"],
-                    "hc": entry["hc"],
-                    "nox": entry["nox"],
-                    "sox": entry["sox"],
-                    "pm10": entry["pm10"],
-                    "source": str("GSE Application"),
-                }
-
-                # Update the index counter
-                idx += 2
-
-                reconfigured_emissions.extend([dict1, dict2])
-
+                for name, _ in POLLUTANT_FACTORS:
+                    row[name] = round(entry[name] / hours, RATE_DECIMALS)
+                row["source"] = "GSE Application"
+                reconfigured_emissions.append(row)
             return reconfigured_emissions
 
         except Exception as e:
@@ -492,8 +399,20 @@ class EmissionsCalculatorDialog(QDialog):
                 """
                 )
 
-                # Optional: Clear existing data (if you want to overwrite)
-                cursor.execute("DELETE FROM default_gate_profiles")
+                # Replace only the rows calculated here; the profiles of
+                # the other categories stay as they are.
+                for entry in emissions:
+                    cursor.execute(
+                        "DELETE FROM default_gate_profiles WHERE lower(gate_type) = ? "
+                        "AND lower(ac_group) = ? AND lower(emis_type) = ? "
+                        "AND lower(op_type) = ?",
+                        (
+                            entry["gate_type"].lower(),
+                            entry["ac_group"].lower(),
+                            entry["emis_type"].lower(),
+                            entry["op_type"].lower(),
+                        ),
+                    )
 
                 # Get the current max oid in the table
                 cursor.execute("SELECT MAX(oid) FROM default_gate_profiles")
