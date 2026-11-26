@@ -33,9 +33,13 @@ AUSTAL refuses to instantiate the next-hour grid source for that slot.
  reset `self._start_time` / `self._end_time` from `_first_start_time +
  timedelta(hours=time_id ± 1)` per back-filled e-file (otherwise AUSTAL
  rejects `*** File "...e0001.dmna" [...] not valid at 00:00:00!`).
-- Re-encode `WindDirection == 0` with `WindSpeed > 0` to the AUSTAL
- "missing" sentinel `999` to suppress the "Datenzeilen mit Windrichtung
- gleich 0 und Windgeschwindigkeit groesser 0" warning.
+- Write the meteorology through `austal_series_meteo.series_wind`, never the
+ raw values: AUSTAL reads an explicit `series.dmna` literally (`999` is used
+ as 279 deg, 0 m/s gives no turbulence), so its AKTerm rules (gaps, calms,
+ variable winds, 0.7 m/s for winds below 0.75 m/s, north as 360) must be
+ applied before. The only missing code is for a whole hour: Obukhov length
+ 0, which AUSTAL drops from the run. The "Datenzeilen mit Windrichtung
+ gleich 0 ..." warning belongs to its AKTerm reader only.
 
 If a build aborts this way, check that all three are present in
 `AUSTALOutputModule.py`.

@@ -49,8 +49,8 @@ def _derive_timestamps(
       - `build_emission_rates_fast` (sizes the rates ndarray; missing
          hours stay at zero, the writer's 1e-30 floor turns those into
          AUSTAL-acceptable near-zero rates).
-      - `load_meteo` (returns AUSTAL-default sentinels for hours not
-         in the meteo CSV: wd=999, ws=0, L=99999, mixing=800).
+      - `load_meteo` (marks hours not in the meteo CSV `_missing`, wind
+         None; the series writer applies AUSTAL's gap rule to them).
       - `write_series` (writes series.dmna with one row per timestamp;
          AUSTAL reads hghb=len(timestamps) and treats the rows as
          sequential hours t=1..hghb starting at the simulation epoch).
@@ -66,8 +66,8 @@ def _derive_timestamps(
 
     The fix closes that bug by filling every hour between the data's
     first and last emission timestamp. Missing rates are zero-filled
-    by `build_emission_rates_fast`'s pivot; missing meteo hours get
-    AUSTAL-default sentinels from `load_meteo`; the `1e-30` floor in
+    by `build_emission_rates_fast`'s pivot; missing meteo hours are
+    marked by `load_meteo` and written by AUSTAL's gap rule; the `1e-30` floor in
     `write_series` keeps AUSTAL from aborting on exact-zero rates.
 
     Bounds policy
@@ -395,6 +395,7 @@ def run_austal_prep(
         grid_writer_mode=study_config.grid_writer_mode,
         pm10_fine_fraction=study_config.pm10_fine_fraction,
         per_source_legacy=per_source_legacy,
+        z0=study_config.z0,
     )
 
     # Per-source grid files. Source dir index is 1-based, 2-digit

@@ -25,6 +25,7 @@ from open_alaqs.core.interfaces.DispersionModule import DispersionModule
 from open_alaqs.core.interfaces.Emissions import Emission
 from open_alaqs.core.interfaces.Movement import Movement
 from open_alaqs.core.interfaces.Source import Source
+from open_alaqs.core.tools import austal_series_meteo as _asm
 from open_alaqs.core.tools import conversion, spatial, sql_interface
 from open_alaqs.core.tools import surface_layer_atmosphere as _sla
 from open_alaqs.core.tools.Grid3D import Grid3D
@@ -134,6 +135,32 @@ def log_time(func):
 
 # (z0, d0, ha) defaults in m, from the single source of truth
 _SITE_DEFAULTS = _sla.site_parameters()
+
+
+# Meteorology of series.dmna: AUSTAL's own AKTerm rules (gaps, calms,
+# variable winds, minimum speed, invalid hours as lm = 0), shared with the
+# standalone writer (austal_prep/writers/series_dmna.py).
+AUSTAL_MIN_WIND_SPEED_MS = _asm.U_MIN
+
+# A meteo row further than this from the hour (s) means the hour has no
+# meteorology of its own (the emission calculation takes the nearest row).
+_METEO_ROW_TOLERANCE_S = 2700.0
+
+
+def _meteo_row_missing(ambient_conditions, start_dt):
+    """True when `ambient_conditions` is not a meteo row of the hour that
+    starts at `start_dt`: the defaults of an empty meteo table (no id), or
+    the nearest row of another hour."""
+    if getattr(ambient_conditions, "_id", "") is None:
+        return True
+    t = ambient_conditions.getDate()
+    if t is None:
+        return True
+    try:
+        t = t.timestamp() if hasattr(t, "timestamp") else float(t)
+        return abs(t - start_dt.timestamp()) > _METEO_ROW_TOLERANCE_S
+    except (TypeError, ValueError, OverflowError):
+        return True
 
 
 class AUSTALDispersionModule(DispersionModule):
@@ -754,14 +781,19 @@ class AUSTALDispersionModule(DispersionModule):
                     self._results.setdefault(hour_str, OrderedDict())
                     self._series.setdefault(hour_str, OrderedDict())
 
-                    # Update the values
+                    # An hour added to complete the day has no meteorology:
+                    # the series writer applies AUSTAL's gap rule to it
+                    # (austal_series_meteo.series_wind), i.e. writes it as an
+                    # invalid hour (lm = 0) unless it closes a gap of 1 or 2
+                    # hours. Until November 2026 it was written as a neutral
+                    # hour at 0.7 m/s from 999 deg (used by AUSTAL as 279).
                     self._series[hour_str].update(
                         {
-                            "WindDirection": 999,
-                            "WindSpeed": 0.7,
-                            # ambient_conditions.getObukhovLength()
+                            "WindDirection": None,
+                            "WindSpeed": None,
                             "ObukhovLength": 99999.0,
                             "MixingHeight": 914.4,
+                            "MeteoMissing": True,
                         }
                     )
                     self._results[hour_str].update(
@@ -1236,13 +1268,21 @@ class AUSTALDispersionModule(DispersionModule):
         self._results.setdefault(_end_time_string, OrderedDict())
         self._series.setdefault(_end_time_string, OrderedDict())
 
-        # Add ambient conditions to the series
+        # Add ambient conditions to the series. The emission calculation gives
+        # every hour the nearest meteo row, with no limit; for AUSTAL an hour
+        # whose nearest row is not that hour has no data (gap rule of
+        # austal_series_meteo, as AUSTAL treats a missing hour of an AKTerm).
         self._series[_end_time_string].update(
             {
                 "WindDirection": ambient_conditions.getWindDirection(),
-                "WindSpeed": ambient_conditions.getWindSpeed(),
+                "WindSpeed": (
+                    ambient_conditions.getWindSpeed()
+                    if ambient_conditions.isWindSpeedGiven()
+                    else None
+                ),
                 "ObukhovLength": ambient_conditions.getObukhovLength(),
                 "MixingHeight": ambient_conditions.getMixingHeight(),
+                "MeteoMissing": _meteo_row_missing(ambient_conditions, start_dt),
             }
         )
 
@@ -2105,25 +2145,41 @@ class AUSTALDispersionModule(DispersionModule):
             f.write("buff\t1000000\n")
             f.write("*\n")
 
+            # AUSTAL's AKTerm rules (austal_series_meteo): gaps of 1 or 2
+            # hours interpolated, longer gaps invalid (lm = 0), calms and
+            # variable winds given a direction, speed below 0.75 m/s raised
+            # to 0.7 m/s; shared with the standalone writer.
+            s_dirs, s_speeds, s_lms, s_hms, s_stats = _asm.series_wind(
+                [self._series[d]["WindDirection"] for d in sorted_dts],
+                [self._series[d]["WindSpeed"] for d in sorted_dts],
+                [self._series[d]["ObukhovLength"] for d in sorted_dts],
+                float(self._roughness_level),
+                missing=[
+                    self._series[d].get("MeteoMissing", False) for d in sorted_dts
+                ],
+                mixing_heights=[self._series[d]["MixingHeight"] for d in sorted_dts],
+            )
+            msg = _asm.availability_message(s_stats)
+            if msg:
+                logger.info(msg)
+            if s_stats["availability"] < _asm.AVAILABILITY_TA_LUFT:
+                logger.warning(
+                    "series.dmna: %.1f %% of the hours have valid meteorology; "
+                    "TA Luft asks for at least 90 %% (AUSTAL lowers the number "
+                    "of allowed exceedances accordingly)",
+                    100.0 * s_stats["availability"],
+                )
+
             for h_idx, dt_str in enumerate(sorted_dts):
                 row_parts = [dt_str]
-                # AUSTAL convention (austal_de.pdf p.32): wind direction
-                # ra in [0, 360] for valid directions, 999 for "missing".
-                # ra=0 with ua>0 is INVALID and triggers an AUSTAL warning
-                # ("Datenzeilen mit Windrichtung gleich 0 und Windgeschwindigkeit
-                # groesser 0"). When the upstream meteo source omits the wind
-                # direction, AmbientCondition.__init__ defaults it to 0.0; if
-                # wind speed is non-zero in the same hour, we re-encode to
-                # the AUSTAL "missing" sentinel 999 here.
-                wd = self._series[dt_str]["WindDirection"]
-                ws = self._series[dt_str]["WindSpeed"]
-                if wd == 0 and ws > 0:
-                    wd = 999
-                row_parts.append(f"{wd:5.0f}")
-                row_parts.append(f"{self._series[dt_str]['WindSpeed']:5.1f}")
-                row_parts.append(f"{self._series[dt_str]['ObukhovLength']:7.1f}")
+                row_parts.append(f"{s_dirs[h_idx]:5.0f}")
+                row_parts.append(f"{s_speeds[h_idx]:5.1f}")
+                row_parts.append(f"{s_lms[h_idx]:7.1f}")
                 if self.MixingHeightIncluded():
-                    row_parts.append(f"{self._series[dt_str]['MixingHeight']:7.1f}")
+                    hm = s_hms[h_idx]
+                    if hm is None:
+                        hm = self._series[dt_str]["MixingHeight"]
+                    row_parts.append(f"{hm:7.1f}")
 
                 # iq columns
                 for kind, key, _label in slot_meta:

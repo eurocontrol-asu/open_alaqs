@@ -358,12 +358,18 @@ def test_receptors_of_the_study_file_keep_their_height(dialog, tmp_path):
 # ---- a user who changes nothing gets the files of 506696a ---------------------------
 
 # md5 of the files written at 506696a (before the dialog had site parameter, emission
-# setting and CSV fine-fraction controls) with the dialog's defaults.
+# setting and CSV fine-fraction controls) with the dialog's defaults. series.dmna
+# differs from 506696a only in the hours without meteorology, written since
+# November 2026 by AUSTAL's AKTerm rules as invalid hours (ra 0, ua 0.0, lm 0.0;
+# austal_series_meteo): the hours added to complete the day (22 for csv, 23 for
+# alaqs) and, for alaqs, the study hour itself, whose only meteo row is ten months
+# away (2025-01-15 for an hour on 2025-12-01). They were written with 999 deg, then
+# the nearest direction, at 0.7 m/s and neutral. Every other column is unchanged.
 DEFAULT_MD5 = {
     ("alaqs", "austal.txt"): "c0d70c1cbc60ec03b6009399e35c201d",
-    ("alaqs", "series.dmna"): "3e5de61f1f0746053710b236ccc084e0",
+    ("alaqs", "series.dmna"): "94ed78baa7aaa33829dfa768323b7487",
     ("csv", "austal.txt"): "5a307f0b970cf65b2b4fe70f38375b86",
-    ("csv", "series.dmna"): "4c705a3fa4572365a23b4d62a2100549",
+    ("csv", "series.dmna"): "419569426841484894d3c7852a822aec",
 }
 
 

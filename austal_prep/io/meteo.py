@@ -65,15 +65,16 @@ def load_meteo(
     """Read meteo CSV and return a dict keyed by timestamp with one
     record per requested hour.
 
-    Hours present in `timestamps` but missing from the CSV get
-    AUSTAL-default sentinels:
-      wind_direction_deg = 999     (calm/variable)
-      wind_speed_ms      = 0.0
+    Wind: an empty or NaN speed or direction is None (no data), and an hour
+    absent from the CSV is marked `_missing` with wind None. The series
+    writer applies AUSTAL's AKTerm rules to such hours
+    (open_alaqs.core.tools.austal_series_meteo): gaps of 1 or 2 hours are
+    interpolated, longer ones written as invalid hours (lm = 0); an hour
+    with wind but no direction is without data, a speed of 0 is a calm.
+    A direction above 360 (999 in older converter output) with wind is a
+    variable wind. Stability and mixing height fall back to:
       obukhov_length_m   = 99999   (neutral)
       mixing_height_m    = 800.0   (default mixing layer depth)
-
-    These match the AmbientCondition class defaults in upstream
-    OpenALAQS (see PR2 fix).
     """
     df = pd.read_csv(meteo_csv, parse_dates=["timestamp"])
     # Deduplicate by timestamp BEFORE setting the index. When the meteo
@@ -96,8 +97,8 @@ def load_meteo(
     df = df.set_index("timestamp")
 
     DEFAULTS = {
-        "wind_direction_deg": 999.0,
-        "wind_speed_ms": 0.0,
+        "wind_direction_deg": None,
+        "wind_speed_ms": None,
         "obukhov_length_m": 99999.0,
         "mixing_height_m": 800.0,
     }
@@ -115,11 +116,12 @@ def load_meteo(
             rec = {}
             for k, default in DEFAULTS.items():
                 v = row.get(k, default) if k in df.columns else default
-                if pd.isna(v):
+                if v is None or pd.isna(v):
                     v = default
-                rec[k] = float(v)
+                rec[k] = None if v is None else float(v)
         else:
             rec = dict(DEFAULTS)
+            rec["_missing"] = True
         if not mixing_height_included:
             rec.pop("mixing_height_m", None)
         out[ts] = rec
