@@ -129,6 +129,16 @@ ISO 8601.
   shown was always 0 %). The reports of the last hour after hh:00 are kept
   (`--end` is inclusive of the last hour; they were dropped and the hour
   forward-filled).
+- METAR converter: the station and time of a report come from its header
+  (station code followed by the `DDHHMMZ` group), which must start the
+  record; a record holding more than one report is not used, and with
+  `--station` neither is a report of another station. Before, the time
+  group and the first four-letter word were taken from anywhere in the line,
+  so a garbled record carrying another station's report was used as the
+  station's own (IEM data for ALK: a modem transmission with an embedded
+  PHNG report gave 22 degC and 050 deg 8 kt for KALK). The check runs before
+  the de-duplication, so such a record cannot replace a valid report of the
+  same minute. The coverage report counts the rejected records.
 - Plugin meteo: an empty wind direction is NaN (no data) instead of 0.0
   (written as north), and an empty wind speed is no longer taken for a calm
   by the AUSTAL writer, as in the standalone loader; the two writers give
