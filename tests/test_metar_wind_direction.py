@@ -204,3 +204,51 @@ def test_window_includes_the_reports_of_the_last_hour():
         )
     )
     assert [k[0] for k in kept] == t[:2]
+
+
+GARBLED_ALK = (
+    "KALK 160756 NO CARRIER RING CONNECT 12345 METAR PHNG 160757Z "
+    "05008KT 10SM FEW030 22/17 A3002"
+)
+
+
+def test_report_must_start_with_its_header():
+    """A garbled record carrying another station's report further on (found
+    in IEM data for ALK, Nov 2026) is not used: before, its time and weather
+    were taken from the embedded PHNG report and filed under KALK."""
+    assert M.report_problem(GARBLED_ALK, "KALK") == "no header"
+    assert M.report_problem(GARBLED_ALK) == "no header"
+    assert M.parse_metar(GARBLED_ALK, dt.date(2021, 3, 16)) is None
+    ok = "KALK 160756Z AUTO 22017KT 10SM CLR 12/M02 A2992"
+    assert M.report_problem(ok, "KALK") is None
+    assert M.report_problem("METAR " + ok, "KALK") is None
+    assert M.report_problem("SPECI COR " + ok, "kalk") is None
+    obs = M.parse_metar(ok, dt.date(2021, 3, 16))
+    assert (
+        obs.station == "KALK" and obs.time_utc.hour == 7 and obs.time_utc.minute == 56
+    )
+
+
+def test_two_reports_in_one_record_and_other_station():
+    two = "KALK 160756Z 22017KT 12/M02 A2992 KALK 160856Z 22015KT 13/M02 A2991"
+    assert M.report_problem(two) == "several reports"
+    phng = "PHNG 160757Z 05008KT 10SM FEW030 22/17 A3002"
+    assert M.report_problem(phng, "KALK") == "other station"
+    assert M.report_problem(phng) is None  # no --station: not checked
+
+
+def test_filter_runs_before_dedup_so_a_garbled_record_cannot_replace_a_report():
+    t = dt.datetime(2021, 3, 16, 7, 56, tzinfo=dt.timezone.utc)
+    good = "KALK 160756Z AUTO 22017KT 10SM CLR 12/M02 A2992"
+    stats = {}
+    kept = list(
+        M.dedup_stream(
+            M.filter_reports([(t, good), (t, GARBLED_ALK)], "KALK", stats), stats
+        )
+    )
+    assert kept == [(t, good)]
+    assert stats["n_rejected_no_header"] == 1
+    stats = {}
+    list(M.filter_reports([(t, "PHNG 160757Z 05008KT 22/17 A3002")], "KALK", stats))
+    assert stats["n_rejected_other_station"] == 1
+    assert stats["rejected_stations"] == {"PHNG": 1}

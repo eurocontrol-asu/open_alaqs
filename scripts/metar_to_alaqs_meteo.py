@@ -162,7 +162,62 @@ _RE_WIND = re.compile(r"\b(VRB|\d{3})(\d{2,3})(?:G\d{2,3})?KT\b")
 _RE_TEMP_DEW = re.compile(r"\b(M?\d{2})/(M?\d{2})\b")
 _RE_QNH_Q = re.compile(r"\bQ(\d{4})\b")  # Europe hPa
 _RE_QNH_A = re.compile(r"\bA(\d{4})\b")  # US inHg x100
-_RE_STATION = re.compile(r"\b([A-Z]{4})\b")
+# The report header: optional METAR/SPECI and COR, the ICAO station code, the
+# DDHHMMZ time group.  A report must start with it; the station and time are
+# taken from it, not from anywhere in the line (a garbled record can carry
+# another station's report further on, e.g. "KALK 160756 NO CARRIER RING
+# CONNECT ... METAR PHNG 160757Z ...", found in IEM data, Nov 2026).
+_RE_HEADER = re.compile(
+    r"^(?:(?:METAR|SPECI)\s+)?(?:COR\s+)?([A-Z][A-Z0-9]{3})\s+(\d{2})(\d{2})(\d{2})Z\b"
+)
+_RE_TIME_GROUP = re.compile(r"\b\d{6}Z\b")
+
+
+def report_problem(line: str, expected_station: str = "") -> Optional[str]:
+    """Why a METAR record must not be used, or None when it is fine.
+
+    'no header': the record does not start with a report header (station
+    code and DDHHMMZ); 'several reports': it holds more than one time group,
+    i.e. more than one report; 'other station': its station differs from
+    `expected_station` (when given).
+    """
+    body = line.strip()
+    m = _RE_HEADER.match(body)
+    if not m:
+        return "no header"
+    if len(_RE_TIME_GROUP.findall(body)) > 1:
+        return "several reports"
+    if expected_station and m.group(1) != expected_station.strip().upper():
+        return "other station"
+    return None
+
+
+def filter_reports(
+    stream: Iterable[Tuple[dt.datetime, str]],
+    expected_station: str,
+    stats: dict,
+) -> Iterator[Tuple[dt.datetime, str]]:
+    """Drop records that are not a single report of the expected station
+    (report_problem), before the de-duplication, so that a garbled record
+    cannot replace a valid report of the same minute.  Tallies the drops by
+    reason in stats, and the stations of the 'other station' drops."""
+    counts = {"no header": 0, "several reports": 0, "other station": 0}
+    others: dict = {}
+    for t, line in stream:
+        why = report_problem(line, expected_station)
+        if why is None:
+            yield t, line
+            continue
+        counts[why] += 1
+        if why == "other station":
+            stn = _RE_HEADER.match(line.strip()).group(1)
+            others[stn] = others.get(stn, 0) + 1
+    stats["n_rejected_no_header"] = counts["no header"]
+    stats["n_rejected_several_reports"] = counts["several reports"]
+    stats["n_rejected_other_station"] = counts["other station"]
+    stats["rejected_stations"] = others
+
+
 _RE_SKY = re.compile(
     r"\b(SKC|CLR|NSC|NCD|CAVOK|FEW\d{3}|SCT\d{3}|BKN\d{3}|OVC\d{3}|VV\d{3})\b"
 )
@@ -196,11 +251,13 @@ def parse_metar(line: str, report_day: dt.date) -> Optional[MetarObs]:
     if not line or line.startswith(("METAR", "SPECI")) and len(line) < 30:
         return None
 
-    # Time group gives day-of-month/HH/MM UTC
-    m = _RE_TIME.search(line)
-    if not m:
+    # The report header gives the station and day-of-month/HH/MM UTC; a
+    # record that does not start with one, or holds a second report, is not
+    # used (report_problem).
+    if report_problem(line) is not None:
         return None
-    day, hh, mm = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    m = _RE_HEADER.match(line)
+    day, hh, mm = int(m.group(2)), int(m.group(3)), int(m.group(4))
     try:
         t = dt.datetime(
             report_day.year, report_day.month, day, hh, mm, tzinfo=dt.timezone.utc
@@ -209,9 +266,8 @@ def parse_metar(line: str, report_day: dt.date) -> Optional[MetarObs]:
         prev = report_day.replace(day=1) - dt.timedelta(days=1)
         t = dt.datetime(prev.year, prev.month, day, hh, mm, tzinfo=dt.timezone.utc)
 
-    # Station ID
-    stn_match = _RE_STATION.search(line)
-    station = stn_match.group(1) if stn_match else ""
+    # Station ID, from the header
+    station = m.group(1)
 
     # Wind
     wind_dir = wind_spd = None
@@ -1476,6 +1532,21 @@ def coverage_report(
         f"  collisions kept latest: {stats.get('n_collisions_kept_latest', 0)}",
         file=file,
     )
+    print(
+        f"  rejected (no header):   {stats.get('n_rejected_no_header', 0)}",
+        file=file,
+    )
+    print(
+        f"  rejected (2+ reports):  {stats.get('n_rejected_several_reports', 0)}",
+        file=file,
+    )
+    others = stats.get("rejected_stations") or {}
+    other_txt = ", ".join(f"{k} {v}" for k, v in sorted(others.items()))
+    print(
+        f"  rejected (other stn):   {stats.get('n_rejected_other_station', 0)}"
+        + (f" ({other_txt})" if other_txt else ""),
+        file=file,
+    )
     print(f"  parse failures:         {stats.get('n_parse_failures', 0)}", file=file)
     print(f"  parsed observations:    {stats.get('n_parsed', 0)}", file=file)
     print(f"  hourly rows total:      {total}", file=file)
@@ -1566,8 +1637,10 @@ def main(argv: Optional[list] = None) -> int:
     p.add_argument(
         "--station",
         default="",
-        help="Expected ICAO station code (informational; METARs are still "
-        "parsed regardless of their station field).",
+        help="Expected ICAO station code.  When given, a report whose header "
+        "names another station is not used (counted in the coverage "
+        "report); a record that does not start with a report header, or "
+        "holds more than one report, is never used.",
     )
     p.add_argument(
         "--lat",
@@ -1669,6 +1742,7 @@ def main(argv: Optional[list] = None) -> int:
     stats["source"] = args.source if args.source != "auto" else "auto (sniffed)"
 
     obs_stream = filter_window(obs_stream, start, end, stats)
+    obs_stream = filter_reports(obs_stream, args.station, stats)
     obs_stream = dedup_stream(obs_stream, stats)
 
     parsed_list: list = []
@@ -1685,9 +1759,17 @@ def main(argv: Optional[list] = None) -> int:
     if not parsed_list:
         print(
             "[fatal] No usable observations after parsing.  Check --source, "
-            "--start/--end, and the input file.",
+            "--start/--end, --station and the input file.",
             file=sys.stderr,
         )
+        others = stats.get("rejected_stations") or {}
+        if others:
+            print(
+                f"[fatal] {sum(others.values())} report(s) were rejected as "
+                f"another station than --station {args.station}: "
+                + ", ".join(f"{k} ({v})" for k, v in sorted(others.items())),
+                file=sys.stderr,
+            )
         return 2
 
     hourly_rows = list(hourly_average(parsed_list, start=start, end=end))
