@@ -252,3 +252,47 @@ def test_filter_runs_before_dedup_so_a_garbled_record_cannot_replace_a_report():
     list(M.filter_reports([(t, "PHNG 160757Z 05008KT 22/17 A3002")], "KALK", stats))
     assert stats["n_rejected_other_station"] == 1
     assert stats["rejected_stations"] == {"PHNG": 1}
+
+
+def test_valid_records_that_the_header_check_must_keep():
+    """Found in the IEM files of the METAR evaluation (26 Nov 2026): records
+    rebuilt from GHCNh name the station by its 3-character code (at EDU 7 % of
+    the hours have no other record); Canadian part-time stations put the time
+    of the next report in the remarks; runway-state groups end in Z; COR may
+    precede METAR."""
+    ghcnh = "METAR CYS 061801Z AUTO 27011KT 05/M05 A2980 RMK AO2 T00501050 IEM_GHCNH"
+    assert M.report_problem(ghcnh) is None
+    assert M.report_problem(ghcnh, "KCYS") is None
+    assert M.report_problem(ghcnh, "KDEN") == "other station"
+    last = (
+        "CWEU 020300Z 08004KT 15SM SKC M37/M42 A2967 RMK IC LAST OBS/NEXT "
+        "020600Z SLP049"
+    )
+    assert M.report_problem(last, "CWEU") is None
+    runway = "ULLI 162130Z 00000MPS 2500 BR BKN008 OVC015 10/10 Q1021 R28L/090060Z"
+    assert M.report_problem(runway, "ULLI") is None
+    cor = "COR METAR SEGU 061600Z 19005KT 160V220 9999 FEW020 25/20 Q1010"
+    assert M.report_problem(cor, "SEGU") is None
+    obs = M.parse_metar(ghcnh, dt.date(2023, 8, 6))
+    assert obs.station == "CYS" and obs.time_utc.hour == 18
+
+
+def test_second_reports_are_still_rejected():
+    embedded = (
+        "WAMM 052130Z VRB01KT 5000 -TSRA FEW018CB 25/25 Q1009 RMK CB IN APCH "
+        "METAR WIBB 052130Z 00000KT 8000 FEW013 27/26 Q1006"
+    )
+    assert M.report_problem(embedded, "WAMM") == "several reports"
+    spliced = (
+        "K1P1 101855Z AUTO 7SM CL 437 SPUS80 KWBC 101912 SPECI KDBQ 101909Z "
+        "25019G30KT 2SM +TSRA 19/19 A3002"
+    )
+    assert M.report_problem(spliced) == "several reports"
+    assert M.report_problem(GARBLED_ALK) == "no header"
+
+
+def test_station_aliases():
+    hto = "KHTO 010015Z AUTO 33009G15KT 10SM CLR M12/M20 A3026"
+    assert M.report_problem(hto, "KJPX") == "other station"
+    assert M.report_problem(hto, "KJPX,KHTO") is None
+    assert M.report_problem(hto, "kjpx, khto") is None

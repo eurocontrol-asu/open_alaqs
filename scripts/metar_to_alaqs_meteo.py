@@ -162,32 +162,60 @@ _RE_WIND = re.compile(r"\b(VRB|\d{3})(\d{2,3})(?:G\d{2,3})?KT\b")
 _RE_TEMP_DEW = re.compile(r"\b(M?\d{2})/(M?\d{2})\b")
 _RE_QNH_Q = re.compile(r"\bQ(\d{4})\b")  # Europe hPa
 _RE_QNH_A = re.compile(r"\bA(\d{4})\b")  # US inHg x100
-# The report header: optional METAR/SPECI and COR, the ICAO station code, the
-# DDHHMMZ time group.  A report must start with it; the station and time are
-# taken from it, not from anywhere in the line (a garbled record can carry
-# another station's report further on, e.g. "KALK 160756 NO CARRIER RING
-# CONNECT ... METAR PHNG 160757Z ...", found in IEM data, Nov 2026).
+# The report header: optional METAR/SPECI and COR (in either order), the
+# station code, the DDHHMMZ time group.  A report must start with it; the
+# station and time are taken from it, not from anywhere in the line (a garbled
+# record can carry another station's report further on, e.g. "KALK 160756 NO
+# CARRIER RING CONNECT ... METAR PHNG 160757Z ...", found in IEM data, Nov
+# 2026).  The station code has 3 or 4 characters: IEM's records rebuilt from
+# GHCNh carry the 3-character identifier ("METAR CYS 061801Z ... IEM_GHCNH").
 _RE_HEADER = re.compile(
-    r"^(?:(?:METAR|SPECI)\s+)?(?:COR\s+)?([A-Z][A-Z0-9]{3})\s+(\d{2})(\d{2})(\d{2})Z\b"
+    r"^(?:(?:METAR|SPECI)\s+)?(?:COR\s+)?(?:(?:METAR|SPECI)\s+)?"
+    r"([A-Z][A-Z0-9]{2,3})\s+(\d{2})(\d{2})(\d{2})Z\b"
 )
-_RE_TIME_GROUP = re.compile(r"\b\d{6}Z\b")
+# A second report in the same record: a second time group before the remarks
+# (a time group standing alone, not a runway-state group such as R34L/290155Z),
+# or a report header (METAR/SPECI, station, time) anywhere after the first.
+# Time groups in the remarks are part of the report ("LAST OBS/NEXT 020600Z"
+# at Canadian part-time stations).
+_RE_TIME_GROUP = re.compile(r"(?<!\S)\d{6}Z\b")
+_RE_EMBEDDED_REPORT = re.compile(
+    r"\b(?:METAR|SPECI)\s+(?:COR\s+)?[A-Z][A-Z0-9]{2,3}\s+\d{4,6}Z\b"
+)
+
+
+def _same_station(header: str, expected: str) -> bool:
+    """True when the header's station is `expected` (one of a comma-separated
+    list of codes, for a station whose identifier changed).  A 3-character
+    code matches the same code with the US prefix K (CYS and KCYS)."""
+    h = header.upper()
+    for e in expected.upper().replace(" ", "").split(","):
+        if not e:
+            continue
+        if h == e or (len(h) == 3 and e == "K" + h) or (len(e) == 3 and h == "K" + e):
+            return True
+    return False
 
 
 def report_problem(line: str, expected_station: str = "") -> Optional[str]:
     """Why a METAR record must not be used, or None when it is fine.
 
     'no header': the record does not start with a report header (station
-    code and DDHHMMZ); 'several reports': it holds more than one time group,
-    i.e. more than one report; 'other station': its station differs from
-    `expected_station` (when given).
+    code and DDHHMMZ); 'several reports': it holds a second report (a second
+    time group before the remarks, or a second report header anywhere);
+    'other station': its station is not `expected_station` (when given; a
+    comma-separated list is accepted, see _same_station).
     """
     body = line.strip()
     m = _RE_HEADER.match(body)
     if not m:
         return "no header"
-    if len(_RE_TIME_GROUP.findall(body)) > 1:
+    pre_remarks = re.split(r"\sRMK\s", body, maxsplit=1)[0]
+    if len(_RE_TIME_GROUP.findall(pre_remarks)) > 1 or _RE_EMBEDDED_REPORT.search(
+        body, m.end()
+    ):
         return "several reports"
-    if expected_station and m.group(1) != expected_station.strip().upper():
+    if expected_station and not _same_station(m.group(1), expected_station):
         return "other station"
     return None
 
@@ -646,7 +674,9 @@ def austal_wind_rows(
     hours = []
     meta = []
     for r in rows:
-        stn = r.get("_station") or station or ""
+        # --station first: a record rebuilt from GHCNh names the station by
+        # its 3-character code (CYS), which lacks the US prefix K.
+        stn = (station or "").split(",")[0].strip().upper() or r.get("_station") or ""
         ua_raw = r.get("wind_speed_ms")
         wind_missing = r.get("_wind_missing", False) or ua_raw is None
         L, MH, pg = _per_row_l_and_mh(r, lat, lon, mixing_height_cap_m, night_rule)
@@ -1637,10 +1667,12 @@ def main(argv: Optional[list] = None) -> int:
     p.add_argument(
         "--station",
         default="",
-        help="Expected ICAO station code.  When given, a report whose header "
-        "names another station is not used (counted in the coverage "
-        "report); a record that does not start with a report header, or "
-        "holds more than one report, is never used.",
+        help="Expected ICAO station code, or a comma-separated list for a "
+        "station whose identifier changed (e.g. KJPX,KHTO).  When given, a "
+        "report whose header names another station is not used (counted in "
+        "the coverage report); a 3-character code matches the same code with "
+        "the US prefix K.  A record that does not start with a report header, "
+        "or holds more than one report, is never used.",
     )
     p.add_argument(
         "--lat",
