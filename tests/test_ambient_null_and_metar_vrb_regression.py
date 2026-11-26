@@ -24,9 +24,10 @@ pins headers and SI units). Here we pin:
 Fix:
   - METAR writer: emit a numeric direction when wind_dir_deg is None.
     Until November 2026 this was '999'; AUSTAL reads a time series
-    literally (999 became 279 deg), so calm and VRB hours now get the
-    direction interpolated or persisted from the neighbouring observed
-    hours (fill_wind_directions), and a lone VRB series gets 360.
+    literally (999 became 279 deg), so calm and VRB hours now get a
+    direction by AUSTAL's AKTerm rules (austal_wind_rows): interpolated
+    over 1 or 2 hours, otherwise drawn; a VRB wind all the way round gets
+    a uniformly random direction.
   - AmbientCondition: pass the same numeric default to
     `convertToFloat` that's used in the `else` branch. None / empty
     / unparseable all become the documented default instead of

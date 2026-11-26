@@ -167,3 +167,13 @@ def test_series_wind_obukhov_zero_is_an_invalid_hour():
 def test_same_seed_same_series():
     spec = [(3, 999, 1)] * 5 + [(0, None, 1)] * 5 + [(2, 100, 1)]
     assert _convert(spec) == _convert(spec)
+
+
+def test_speed_count_only_counts_changed_speeds():
+    # 0.7 m/s is already the minimum (converter output): not counted; a calm
+    # and 0.72 m/s are set to 0.7 m/s: counted
+    *_, stats = A.series_wind(
+        [200, 210, 220, 230], [0.7, 0.0, 0.72, 3.0], [99999.0] * 4, 0.1
+    )
+    assert stats["speed_raised"] == 2
+    assert "2 speed(s) set to 0.7 m/s" in A.availability_message(stats)

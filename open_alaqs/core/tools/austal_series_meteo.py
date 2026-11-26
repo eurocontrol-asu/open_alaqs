@@ -384,8 +384,13 @@ def series_wind(
                 hm=_finite(hms[i]),
             )
         )
-    # Remember which valid hours were below the minimum before convert().
-    raised = sum(1 for h in hours if h.valid and (h.ua or 0) < U_LOW)
+    # Valid hours whose speed the minimum rule changes (below 0.75 m/s and not
+    # already 0.7 m/s, e.g. a calm), counted before convert().
+    raised = sum(
+        1
+        for h in hours
+        if h.valid and (h.ua or 0) < U_LOW and abs((h.ua or 0) - U_MIN) > 1e-9
+    )
     convert(hours, z0, random.Random(seed))
     stats = {
         "hours": n,
@@ -423,7 +428,7 @@ def availability_message(stats: dict) -> Optional[str]:
         f"{stats['calm_interpolated']} calm direction(s) interpolated, "
         f"{stats['calm_drawn']} calm direction(s) drawn, "
         f"{stats['variable_drawn']} variable direction(s) drawn, "
-        f"{stats['speed_raised']} speed(s) raised to {U_MIN} m/s; "
+        f"{stats['speed_raised']} speed(s) set to {U_MIN} m/s; "
         f"availability {100.0 * stats['availability']:.1f} %"
     )
 

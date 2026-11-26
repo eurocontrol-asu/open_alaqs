@@ -148,7 +148,8 @@ ISO 8601.
   reports.
 - Plugin meteo: an empty wind direction is NaN (no data) instead of 0.0
   (written as north), and an empty wind speed is no longer taken for a calm
-  by the AUSTAL writer, as in the standalone loader; the two writers give
+  by the AUSTAL writer (also in the dispersion dialog's CSV path,
+  `austal_csv_generation`), as in the standalone loader; the two writers give
   the same `series.dmna` for the same meteo.
 
 Results change for AUSTAL runs whose meteorology has calms, speeds below
