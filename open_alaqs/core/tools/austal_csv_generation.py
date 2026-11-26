@@ -239,9 +239,11 @@ def parse_meteo_csv(path: str) -> Dict[datetime, "AmbientCondition"]:
                     row.get("SeaLevelPressure(Pa)"), 101325.0
                 ),
                 # Written to series.dmna as ua, ra, lm, hm respectively
-                "WindSpeed": _safe_float(row.get("WindSpeed(m/s)"), 0.0),
-                # Missing direction: 999, filled from the nearest hour by
-                # the series writer (0.0 would be written as north).
+                # An empty speed is no data (None: AmbientCondition then
+                # reports isWindSpeedGiven() False), not a calm (0.0).
+                "WindSpeed": _safe_float(row.get("WindSpeed(m/s)"), None),
+                # An empty direction is no data (NaN), not north (0.0); the
+                # series writer applies AUSTAL's gap rule to such an hour.
                 "WindDirection": _safe_float(
                     row.get("WindDirection(degrees)"), MISSING_WIND_DIRECTION
                 ),

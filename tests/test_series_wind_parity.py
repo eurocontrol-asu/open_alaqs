@@ -125,3 +125,30 @@ def test_meteo_row_missing():
     assert not _meteo_row_missing(ac, start)
     ac.setDate((start - timedelta(hours=1)).timestamp())
     assert _meteo_row_missing(ac, start)
+
+
+def test_csv_generation_reads_an_empty_speed_as_no_data(tmp_path):
+    """The dialog's CSV path (austal_csv_generation.parse_meteo_csv) reads an
+    empty WindSpeed cell as no data, as the plugin loader and the standalone
+    do; before, it became 0.0, i.e. a calm."""
+    from open_alaqs.core.tools.austal_csv_generation import parse_meteo_csv
+    from open_alaqs.core.interfaces.AmbientCondition import METEO_CSV_HEADERS
+
+    cols = list(METEO_CSV_HEADERS)
+    row = {c: "" for c in cols}
+    row.update(
+        {
+            "Scenario": "default",
+            "DateTime(YYYY-mm-dd hh:mm:ss)": "2025-01-01 01:00:00",
+            "Temperature(K)": "280",
+            "SeaLevelPressure(Pa)": "101325",
+            "WindDirection(degrees)": "240",
+            "ObukhovLength(m)": "99999",
+            "MixingHeight(m)": "800",
+        }
+    )
+    p = tmp_path / "meteo.csv"
+    p.write_text(",".join(cols) + "\n" + ",".join(row[c] for c in cols) + "\n")
+    (ac,) = parse_meteo_csv(str(p)).values()
+    assert not ac.isWindSpeedGiven()
+    assert ac.getWindDirection() == 240.0
