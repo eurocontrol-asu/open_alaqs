@@ -220,6 +220,41 @@ def report_problem(line: str, expected_station: str = "") -> Optional[str]:
     return None
 
 
+class IemRecord(str):
+    """A METAR record from an IEM CSV, with the row's `station` column
+    (IEM's identifier, e.g. FAI for PAFA) in `iem_station`.  Compares and
+    hashes as the plain record text."""
+
+    iem_station: str = ""
+
+    def __new__(cls, text: str, iem_station: str = ""):
+        obj = super().__new__(cls, text)
+        obj.iem_station = (iem_station or "").strip().upper()
+        return obj
+
+
+def _header_station(line: str) -> str:
+    m = _RE_HEADER.match(line.strip())
+    return m.group(1) if m else ""
+
+
+def _learn_iem_aliases(records: list, expected_station: str) -> set:
+    """IEM station codes that stand for the expected station in this file:
+    the `station` column of rows whose report is the expected station's.
+
+    IEM files the records rebuilt from GHCNh under its own identifier,
+    which is also the code in their header ("METAR FAI 061753Z ...
+    IEM_GHCNH" for PAFA).  Only a code that carries reports of the expected
+    station is learned, so the other stations of a multi-station download
+    stay rejected."""
+    learned = set()
+    for _t, line in records:
+        code = getattr(line, "iem_station", "")
+        if code and report_problem(line, expected_station) is None:
+            learned.add(code)
+    return learned
+
+
 def filter_reports(
     stream: Iterable[Tuple[dt.datetime, str]],
     expected_station: str,
@@ -228,22 +263,38 @@ def filter_reports(
     """Drop records that are not a single report of the expected station
     (report_problem), before the de-duplication, so that a garbled record
     cannot replace a valid report of the same minute.  Tallies the drops by
-    reason in stats, and the stations of the 'other station' drops."""
+    reason in stats, and the stations of the 'other station' drops.
+
+    IEM input: a report whose header names the IEM identifier of its row
+    is kept when that identifier carries reports of the expected station in
+    the same file (_learn_iem_aliases); counted as n_kept_iem_code."""
+    records = list(stream)
+    learned = (
+        _learn_iem_aliases(records, expected_station) if expected_station else set()
+    )
     counts = {"no header": 0, "several reports": 0, "other station": 0}
     others: dict = {}
-    for t, line in stream:
+    n_iem = 0
+    for t, line in records:
         why = report_problem(line, expected_station)
+        if why == "other station":
+            code = getattr(line, "iem_station", "")
+            if code and code in learned and _header_station(line) == code:
+                why = None
+                n_iem += 1
         if why is None:
             yield t, line
             continue
         counts[why] += 1
         if why == "other station":
-            stn = _RE_HEADER.match(line.strip()).group(1)
+            stn = _header_station(line)
             others[stn] = others.get(stn, 0) + 1
     stats["n_rejected_no_header"] = counts["no header"]
     stats["n_rejected_several_reports"] = counts["several reports"]
     stats["n_rejected_other_station"] = counts["other station"]
     stats["rejected_stations"] = others
+    stats["n_kept_iem_code"] = n_iem
+    stats["iem_codes"] = sorted(learned)
 
 
 _RE_SKY = re.compile(
@@ -1337,7 +1388,7 @@ def _iter_iem_csv(fh) -> Iterator[Tuple[dt.datetime, str]]:
             )
         except ValueError:
             continue
-        yield t, metar
+        yield t, IemRecord(metar, row.get("station") or "")
 
 
 def _iter_ogimet(fh) -> Iterator[Tuple[dt.datetime, str]]:
@@ -1577,6 +1628,12 @@ def coverage_report(
         + (f" ({other_txt})" if other_txt else ""),
         file=file,
     )
+    if stats.get("n_kept_iem_code"):
+        print(
+            f"  kept (IEM code):        {stats['n_kept_iem_code']} "
+            f"({', '.join(stats.get('iem_codes') or [])})",
+            file=file,
+        )
     print(f"  parse failures:         {stats.get('n_parse_failures', 0)}", file=file)
     print(f"  parsed observations:    {stats.get('n_parsed', 0)}", file=file)
     print(f"  hourly rows total:      {total}", file=file)

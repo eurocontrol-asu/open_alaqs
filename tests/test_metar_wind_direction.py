@@ -296,3 +296,102 @@ def test_station_aliases():
     assert M.report_problem(hto, "KJPX") == "other station"
     assert M.report_problem(hto, "KJPX,KHTO") is None
     assert M.report_problem(hto, "kjpx, khto") is None
+
+
+def _iem_csv(tmp_path, rows):
+    p = tmp_path / "iem.csv"
+    lines = ["station,valid,metar"]
+    for stn, valid, metar in rows:
+        lines.append(f"{stn},{valid},{metar}")
+    p.write_text("\n".join(lines) + "\n")
+    return p
+
+
+def test_iem_station_code_stands_for_the_station(tmp_path):
+    """Records rebuilt from GHCNh carry IEM's identifier (FAI for PAFA),
+    which is also the file's station column: kept with --station PAFA, also
+    when such a record comes before the first real report."""
+    p = _iem_csv(
+        tmp_path,
+        [
+            (
+                "FAI",
+                "2023-08-06 17:00",
+                "METAR FAI 061700Z 27011KT 05/M05 A2980 RMK IEM_GHCNH",
+            ),
+            ("FAI", "2023-08-06 17:53", "PAFA 061753Z 27011KT 10SM 05/M05 A2980"),
+            (
+                "FAI",
+                "2023-08-06 18:00",
+                "METAR FAI 061800Z 27012KT 05/M05 A2980 RMK IEM_GHCNH",
+            ),
+        ],
+    )
+    stats = {}
+    kept = list(M.filter_reports(M.iter_observations(str(p), "iem-csv"), "PAFA", stats))
+    assert len(kept) == 3
+    assert stats["n_kept_iem_code"] == 2 and stats["iem_codes"] == ["FAI"]
+    assert stats["n_rejected_other_station"] == 0
+
+
+def test_iem_code_of_another_station_is_not_learned(tmp_path):
+    """A multi-station IEM download: the other station's rows, GHCNh or not,
+    stay rejected (its code never carries a PAFA report)."""
+    p = _iem_csv(
+        tmp_path,
+        [
+            ("FAI", "2023-08-06 17:53", "PAFA 061753Z 27011KT 10SM 05/M05 A2980"),
+            ("ANC", "2023-08-06 17:53", "PANC 061753Z 18008KT 10SM 12/08 A2990"),
+            (
+                "ANC",
+                "2023-08-06 18:00",
+                "METAR ANC 061800Z 18008KT 12/08 A2990 RMK IEM_GHCNH",
+            ),
+            (
+                "FAI",
+                "2023-08-06 18:00",
+                "METAR ANC 061800Z 18008KT 12/08 A2990 RMK IEM_GHCNH",
+            ),
+        ],
+    )
+    stats = {}
+    kept = list(M.filter_reports(M.iter_observations(str(p), "iem-csv"), "PAFA", stats))
+    assert [str(k[1]).split()[0] for k in kept] == ["PAFA"]
+    assert stats["rejected_stations"] == {"PANC": 1, "ANC": 2}
+
+
+def test_iem_code_end_to_end(tmp_path):
+    """Hour 01 has only a GHCNh record (from 180 deg): kept, the hour is
+    observed at about 180 deg; rejected, it would be interpolated from its
+    neighbours (270 deg)."""
+    p = _iem_csv(
+        tmp_path,
+        [
+            ("FAI", "2023-08-06 00:53", "PAFA 060053Z 27011KT 10SM 05/M05 A2980"),
+            (
+                "FAI",
+                "2023-08-06 01:00",
+                "METAR FAI 060100Z 18011KT 05/M05 A2980 RMK IEM_GHCNH",
+            ),
+            ("FAI", "2023-08-06 02:53", "PAFA 060253Z 27011KT 10SM 05/M05 A2980"),
+        ],
+    )
+    out = tmp_path / "m.csv"
+    rc = M.main(
+        [
+            "--station",
+            "PAFA",
+            "--input",
+            str(p),
+            "--output",
+            str(out),
+            "--start",
+            "2023-08-06T00:00",
+            "--end",
+            "2023-08-06T02:00",
+        ]
+    )
+    assert rc == 0
+    rows = out.read_text().splitlines()[1:]
+    dirs = [int(r.split(",")[7]) for r in rows]
+    assert len(dirs) == 3 and abs(dirs[1] - 180) <= 5

@@ -141,7 +141,11 @@ ISO 8601.
   same minute. The coverage report counts the rejected records. Kept as
   valid: records rebuilt from GHCNh with a 3-character station code, time
   groups in the remarks (`LAST OBS/NEXT`) and runway-state groups; `--station`
-  takes a comma-separated list for a station whose identifier changed.
+  takes a comma-separated list for a station whose identifier changed. With
+  an IEM CSV, GHCNh records filed under IEM's own identifier of the station
+  (`FAI` for PAFA, `HNL` for PHNL, `YYZ` for CYYZ) are kept: the identifier is
+  learned from the file's `station` column where it carries the station's
+  reports.
 - Plugin meteo: an empty wind direction is NaN (no data) instead of 0.0
   (written as north), and an empty wind speed is no longer taken for a calm
   by the AUSTAL writer, as in the standalone loader; the two writers give

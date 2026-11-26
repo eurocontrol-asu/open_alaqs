@@ -319,7 +319,13 @@ Options:
   identifier under the new one, e.g. `--station KJPX,KHTO`). A report whose
   header names another station is not used; a 3-character code (records
   rebuilt from GHCNh, `METAR CYS 061801Z ... IEM_GHCNH`) matches the same code
-  with the US prefix K. Whatever `--station`, a record must start with a
+  with the US prefix K. With an IEM CSV, a report whose header names the
+  row's own `station` code is kept too when that code carries reports of the
+  station in the same file: IEM files the GHCNh records under its identifier,
+  which outside the contiguous US is not the ICAO code without a prefix
+  (`METAR FAI ...` for PAFA, `HNL` for PHNL, `YYZ` for CYYZ). The codes
+  learned this way are listed in the coverage report; the other stations of
+  a multi-station download stay rejected. Whatever `--station`, a record must start with a
   report header (optional `METAR`/`SPECI` and `COR`, the station code, the
   `DDHHMMZ` time group) and hold one report only: a second time group before
   the remarks, or a second report header anywhere (`METAR WIBB 052130Z ...`
