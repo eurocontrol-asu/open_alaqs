@@ -93,6 +93,7 @@ Below are short descriptions for each main tab/section in the application and wh
 ### Emissions calculator window
 ![alt text](images/emissions_calculator.png)
   - Purpose: The Emissions Calculator computes emissions from the assigned GSE per movement category. The dialog shows the detailed GSE-by-movement list and the calculated output table with columns for CO, HC, NOx, PM and other fields.
+  - Output rows: one row per gate type, aircraft group, arrival or departure (`op_type` A or D) and class (`emis_type` GSE or GPU; all GPUs of a category share one row, all other equipment another), as in `default_gate_profiles`. `time` is the longest operating time of the assigned items, in minutes. `co`, `hc`, `nox`, `sox` and `pm10` are the average emission rate over that time in grams/hour: the grams of all items in one operation divided by `time` / 60. OpenALAQS computes the grams of an operation as rate x `time` / 60, so it gets back the grams computed here.
   - Export options: Calculation results can be exported to:
     - a new .csv file (via the "Export table to CSV" button), or
     - the currently opened OpenALAQS SQLite database (the dialog will update the `default_gate_profiles` table) when the application was opened from a `.alaqs` / `.db` file.
@@ -101,7 +102,7 @@ Below are short descriptions for each main tab/section in the application and wh
 ## Notes
 
 - Movement .csv parsing is defensive: missing or empty files will trigger user-facing warnings. The expected columns are defined in `gse.py` (see `MOVEMENTS_HEADERS`).
-- When exporting emissions back to the OpenALAQS DB the code will create `default_gate_profiles` table if missing and will (currently) delete existing rows before inserting the new ones.
+- When exporting emissions back to the OpenALAQS DB the code will create `default_gate_profiles` table if missing and replaces only the rows it calculated (same gate type, aircraft group, emission type and operation type); the rows of the other categories are kept.
 - The `doc/GSE-documentation.docx` file contains additional details and user guide material. There a more thorough explanation of inputs, formats and examples can be found.
 
 ## Contact and license
