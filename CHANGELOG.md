@@ -116,6 +116,19 @@ ISO 8601.
   Random choices use a fixed seed (11111, AUSTAL's own), so the same input
   gives the same file. Both writers log the hours changed and warn below
   90 % valid hours (TA Luft).
+- METAR converter: the same rules, plus AUSTAL's spreading within the
+  reporting step (directions +-5 deg, speeds +-0.5 kt; `--seed`) for every
+  hourly value, also the mean of several reports, whose finer lattice (5 deg,
+  half knots) the full-step spread removes too. VRB "all the
+  way round" (3 kt or more, WMO; above 6 kt at US stations) gets a random
+  direction; a light VRB hour is handled like a calm (a deliberate
+  difference from AUSTAL, explained in the README). The wind is no longer
+  carried forward into hours without a report. The stability class, L and
+  mixing height of an hour with a report do not change. The wind rose uses
+  observed hours only and counts calms from the raw speed (the calm share
+  shown was always 0 %). The reports of the last hour after hh:00 are kept
+  (`--end` is inclusive of the last hour; they were dropped and the hour
+  forward-filled).
 - Plugin meteo: an empty wind direction is NaN (no data) instead of 0.0
   (written as north), and an empty wind speed is no longer taken for a calm
   by the AUSTAL writer, as in the standalone loader; the two writers give
@@ -125,7 +138,7 @@ Results change for AUSTAL runs whose meteorology has calms, speeds below
 0.75 m/s, variable or missing directions, or gaps, and for every run in the
 hours added to complete a day (now invalid). A study whose meteo file does not
 cover its period now gets invalid hours there instead of the nearest row's
-weather.
+weather. METAR CSVs written before this version should be regenerated.
 
 ### Changed
 
@@ -206,7 +219,7 @@ weather.
 - New: `test_austal_series_meteo` (each rule with AUSTAL's expected values,
   e.g. 200, calm, calm, 230 gives 200, 210, 220, 230) and
   `test_series_wind_parity` (plugin and standalone write the same wind).
-  Writer tests updated. `test_dispersion_dialog_generation`:
+  Converter and writer tests updated. `test_dispersion_dialog_generation`:
   new `series.dmna` checksums; only the hours without meteorology change
   (now invalid).
 
