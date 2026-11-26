@@ -314,13 +314,20 @@ python3 scripts/metar_to_alaqs_meteo.py \
 
 Options:
 
-- `--station <ICAO>` the station. A report whose header names another station
-  is not used. Whatever `--station`, a record must start with a report header
-  (optional `METAR`/`SPECI` and `COR`, the station code, the `DDHHMMZ` time
-  group) and hold one report only; garbled records, such as a modem
-  transmission carrying another station's report further on, are not used.
-  The coverage report counts the rejected records by reason, and the
-  stations of the rejected reports.
+- `--station <ICAO>` the station, or a comma-separated list of codes for a
+  station whose identifier changed (IEM serves the reports of the old
+  identifier under the new one, e.g. `--station KJPX,KHTO`). A report whose
+  header names another station is not used; a 3-character code (records
+  rebuilt from GHCNh, `METAR CYS 061801Z ... IEM_GHCNH`) matches the same code
+  with the US prefix K. Whatever `--station`, a record must start with a
+  report header (optional `METAR`/`SPECI` and `COR`, the station code, the
+  `DDHHMMZ` time group) and hold one report only: a second time group before
+  the remarks, or a second report header anywhere (`METAR WIBB 052130Z ...`
+  in the remarks), rejects it; time groups in the remarks (`LAST OBS/NEXT
+  020600Z`) and runway-state groups (`R34L/290155Z`) do not. Garbled records,
+  such as a modem transmission carrying another station's report further on,
+  are not used. The coverage report counts the rejected records by reason,
+  and the stations of the rejected reports.
 - `--lat <deg>` / `--lon <deg>` airport coordinates. Both required together
   to enable PG-based stability classification.
 - `--mixing-height <m>` mixing height. Without `--lat/--lon` it is the

@@ -138,7 +138,10 @@ ISO 8601.
   station's own (IEM data for ALK: a modem transmission with an embedded
   PHNG report gave 22 degC and 050 deg 8 kt for KALK). The check runs before
   the de-duplication, so such a record cannot replace a valid report of the
-  same minute. The coverage report counts the rejected records.
+  same minute. The coverage report counts the rejected records. Kept as
+  valid: records rebuilt from GHCNh with a 3-character station code, time
+  groups in the remarks (`LAST OBS/NEXT`) and runway-state groups; `--station`
+  takes a comma-separated list for a station whose identifier changed.
 - Plugin meteo: an empty wind direction is NaN (no data) instead of 0.0
   (written as north), and an empty wind speed is no longer taken for a calm
   by the AUSTAL writer, as in the standalone loader; the two writers give
