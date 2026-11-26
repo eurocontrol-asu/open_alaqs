@@ -478,7 +478,203 @@ def _hour_bucket(t: dt.datetime) -> dt.datetime:
     return t.replace(minute=0, second=0, microsecond=0)
 
 
+# --------------------------------------------------------------------------- #
+# AUSTAL's AKTerm rules for the wind (shared with both series.dmna writers)    #
+# --------------------------------------------------------------------------- #
+# AUSTAL reads an explicit time series literally, "als umgesetzte AKTerm"
+# (program description 3.5.2): the conversion it applies to an AKTerm (gaps,
+# calms, variable winds, minimum speed) must be done before.  The rules live in
+# open_alaqs/core/tools/austal_series_meteo.py, loaded from the repository by
+# file path (stdlib only; the plugin package is not imported).
+
+
+def _load_austal_series_meteo():
+    import importlib.util
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(
+        here, os.pardir, "open_alaqs", "core", "tools", "austal_series_meteo.py"
+    )
+    spec = importlib.util.spec_from_file_location("austal_series_meteo", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(
+            f"austal_series_meteo.py not found at {path}: run the script from "
+            "an OpenALAQS repository checkout"
+        )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("austal_series_meteo", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+ASM = _load_austal_series_meteo()
+
+# Minimum wind speed (m/s) written for an hour with wind: AUSTAL's AKTerm rule,
+# speeds below 0.75 m/s become 0.7 m/s (TalAKT.c, TatUlow and TatUmin).
+MIN_WIND_SPEED_MS = ASM.U_MIN
+MIN_WIND_SPEED_BELOW_MS = ASM.U_LOW
+
+# METAR VRB.  WMO/ICAO: VRB for a light wind (less than 3 kt) varying by 60
+# degrees or more, or for any speed when the direction varies by 180 degrees or
+# more.  US practice (FAA JO 7900.5E): VRB for 6 kt or less.  A VRB hour above
+# the light-wind limit is a wind "all the way round": uniformly random
+# direction, as AUSTAL does for DD > 360.  A light VRB hour has no direction
+# and is handled like a calm (interpolated over 1 or 2 hours, otherwise drawn
+# from the low-wind distribution of its class): a deliberate difference from
+# AUSTAL, which would draw a uniformly random direction.
+VRB_LIGHT_BELOW_KT = 3.0
+VRB_LIGHT_UP_TO_KT_US = 6.0
+_US_PREFIXES = ("K", "PA", "PH", "PG", "PF", "PO", "PP", "TJ", "TI")
+
+# Spreading within the reporting step (AUSTAL's step 2, "auswuerfeln"):
+# METAR directions are reported in tens of degrees, speeds in whole knots.
+# Every hourly value with an observed direction is spread, whatever it is:
+# AUSTAL takes the width from the original resolution, not from the value
+# (TalAKT.c lines 366 to 392: QDD 1, "Windrichtung in Grad, Original in
+# Dekagrad", is always spread by +-5 deg).  An hourly mean of n reports lies
+# on a finer lattice (5 deg and half knots for two reports, 3.3 deg for
+# three); a uniform spread over the full reporting step cancels every
+# periodic component whose period divides the step, so it removes the lines
+# of all these lattices, which a spread chosen from the value's own grid
+# does not (simulation of 26 Nov 2026).
+SPREAD_DIRECTION_DEG = 5.0
+SPREAD_SPEED_KT = 0.5
+
+
+def _vrb_is_light(speed_kt: float, station: str) -> bool:
+    if station.startswith(_US_PREFIXES):
+        return speed_kt <= VRB_LIGHT_UP_TO_KT_US
+    return speed_kt < VRB_LIGHT_BELOW_KT
+
+
 def hourly_average(
+    obs_stream: Iterable[MetarObs],
+    start: dt.datetime,
+    end: dt.datetime,
+) -> Iterator[dict]:
+    """Bucket METARs into hourly averages across [start, end] inclusive.
+    See _hourly_average_raw for the record keys.  Wind directions of calm
+    and VRB hours, and the wind of hours without a report, are set when the
+    CSV is written (austal_wind_rows), by AUSTAL's AKTerm rules."""
+    yield from _hourly_average_raw(obs_stream, start, end)
+
+
+def austal_wind_rows(
+    rows: list,
+    lat: Optional[float] = None,
+    lon: Optional[float] = None,
+    mixing_height_cap_m: Optional[float] = None,
+    night_rule: str = DEFAULT_NIGHT_RULE,
+    seed: int = ASM.DEFAULT_SEED,
+    station: str = "",
+) -> list:
+    """Wind, Obukhov length and mixing height to write, one dict per row
+    (keys ua, ra, L, MH, pg, source), by AUSTAL's AKTerm rules:
+
+    - the PG class (hence L and MH) comes from the hourly mean speed, before
+      the spreading and the minimum speed;
+    - step 2: observed directions spread by +-5 degrees, speeds by +-0.5 kt
+      (when above half a knot), with random.Random(seed), whatever the hourly
+      value (see SPREAD_DIRECTION_DEG);
+    - steps 3 to 8 (open_alaqs/core/tools/austal_series_meteo.convert): VRB
+      as above, gaps of 1 or 2 hours without a report interpolated, longer
+      gaps invalid (written with ObukhovLength 0, AUSTAL's code for a missing
+      hour), calms of 1 or 2 hours interpolated, longer calms drawn from the
+      low-wind distribution of the class, speed below 0.75 m/s raised to
+      0.7 m/s, direction 0 written as 360.
+    """
+    import random as _random
+
+    rng = _random.Random(seed)
+    half_kt = wind_kt_to_ms(SPREAD_SPEED_KT)
+    hours = []
+    meta = []
+    for r in rows:
+        stn = r.get("_station") or station or ""
+        ua_raw = r.get("wind_speed_ms")
+        wind_missing = r.get("_wind_missing", False) or ua_raw is None
+        L, MH, pg = _per_row_l_and_mh(r, lat, lon, mixing_height_cap_m, night_rule)
+        if pg is None:
+            pg = "D"
+        if wind_missing:
+            hours.append(ASM.Hour(ua=None, ra=None, valid=False))
+            meta.append((pg, MH))
+            continue
+        ra = r.get("wind_dir_deg")
+        ua = ua_raw
+        if ua <= 0:
+            kind = ASM.CALM
+        elif ra is None:
+            light = _vrb_is_light(ua_raw / wind_kt_to_ms(1.0), stn)
+            kind = ASM.LIGHT_VARIABLE if light else ASM.VARIABLE
+        else:
+            kind = ASM.DIRECTION
+        # step 2: spread within the reporting step (see SPREAD_DIRECTION_DEG):
+        # every observed direction by +-5 deg, every speed above half a knot by
+        # +-0.5 kt, as AUSTAL does (`if (ua > du)`).
+        if kind == ASM.DIRECTION:
+            ra = (ra + SPREAD_DIRECTION_DEG * (2.0 * rng.random() - 1.0)) % 360.0
+        if ua > half_kt:
+            ua = ua + half_kt * (2.0 * rng.random() - 1.0)
+        hours.append(
+            ASM.Hour(
+                ua=ua,
+                ra=(
+                    ra
+                    if kind == ASM.DIRECTION
+                    else (999.0 if kind == ASM.VARIABLE else None)
+                ),
+                valid=True,
+                cls=ASM.PG_TO_KM[pg],
+                kind=kind,
+                lm=L,
+                hm=MH,
+            )
+        )
+        meta.append((pg, MH))
+    ASM.convert(hours, 0.1, rng)
+    out = []
+    for h, (pg, MH) in zip(hours, meta):
+        if not h.valid:
+            out.append(
+                {
+                    "ua": MIN_WIND_SPEED_MS,
+                    "ra": 360.0,
+                    "L": 0.0,
+                    "MH": (
+                        _DEFAULT_MIXING_HEIGHT_M
+                        if mixing_height_cap_m is None
+                        else mixing_height_cap_m
+                    ),
+                    "pg": None,
+                    "source": "invalid",
+                }
+            )
+            continue
+        if h.source == "gap_interpolated":
+            pg = ASM.KM_TO_PG[h.cls]
+            if lat is None or lon is None:
+                L, MH = _OBUKHOV_NEUTRAL_M, (
+                    _DEFAULT_MIXING_HEIGHT_M
+                    if mixing_height_cap_m is None
+                    else mixing_height_cap_m
+                )
+            else:
+                L = PG_TO_L[pg]
+                MH = (
+                    PG_TO_MH[pg]
+                    if mixing_height_cap_m is None
+                    else min(PG_TO_MH[pg], mixing_height_cap_m)
+                )
+        else:
+            L = h.lm
+        out.append(
+            {"ua": h.ua, "ra": h.ra, "L": L, "MH": MH, "pg": pg, "source": h.source}
+        )
+    return out
+
+
+def _hourly_average_raw(
     obs_stream: Iterable[MetarObs],
     start: dt.datetime,
     end: dt.datetime,
@@ -486,10 +682,13 @@ def hourly_average(
     """Bucket METARs into hourly averages across [start, end] inclusive.
 
     For each hour produces a dict with keys datetime, temp_c, dew_c, rh,
-    qnh_hpa, wind_dir_deg, wind_speed_ms, oktas.  Missing observations are
-    forward-filled from the most recent populated hour.  Adds a `_source`
-    key with value 'observed' or 'forward_fill' for downstream coverage
-    reporting; the CSV writer ignores this key.
+    qnh_hpa, wind_dir_deg, wind_speed_ms, oktas.  An hour without a report
+    carries the temperature, humidity, pressure and cloud of the most recent
+    populated hour forward, but not the wind: its wind is None and
+    `_wind_missing` is True, so the CSV writer applies AUSTAL's gap rule
+    (1 or 2 hours interpolated, longer gaps invalid).  Adds a `_source` key
+    with value 'observed' or 'forward_fill' for the coverage report and
+    `_station` (the station of the hour's reports).
 
     :raises RuntimeError: if the first hour has no data to forward-fill from.
     """
@@ -540,9 +739,14 @@ def hourly_average(
                 "rh": rh,
                 "qnh_hpa": sum(qnhs) / len(qnhs) if qnhs else None,
                 "wind_dir_deg": _circular_mean_deg(wdir) if wdir else None,
+                # The raw hourly mean (0.0 for a calm hour).  The minimum
+                # speed (MIN_WIND_SPEED_MS) is applied by the CSV writer
+                # only, so the coverage report and the wind rose see the
+                # observed value; the Pasquill class is the same either way.
                 "wind_speed_ms": sum(wspd) / len(wspd) if wspd else None,
                 "oktas": max(0, min(8, oktas_avg)),
                 "_source": "observed",
+                "_station": observations[0].station,
             }
             last_good = record
             yield record
@@ -550,6 +754,11 @@ def hourly_average(
             carried = dict(last_good)
             carried["datetime"] = h
             carried["_source"] = "forward_fill"
+            # No report: the wind is not carried forward (AUSTAL's gap rule
+            # is applied when the CSV is written).
+            carried["wind_dir_deg"] = None
+            carried["wind_speed_ms"] = None
+            carried["_wind_missing"] = True
             yield carried
         else:
             raise RuntimeError(
@@ -608,6 +817,14 @@ def _per_row_l_and_mh(
     return (L, MH, pg)
 
 
+def _format_direction(d: Optional[float]) -> str:
+    """Wind direction for the CSV: integer degrees in 1..360 (north = 360)."""
+    if d is None:
+        return "360"
+    v = int(round(d)) % 360
+    return "360" if v == 0 else str(v)
+
+
 def write_alaqs_meteo_csv(
     rows: Iterable[dict],
     scenario: str,
@@ -616,13 +833,29 @@ def write_alaqs_meteo_csv(
     lon: Optional[float] = None,
     mixing_height_cap_m: Optional[float] = None,
     night_rule: str = DEFAULT_NIGHT_RULE,
+    seed: int = ASM.DEFAULT_SEED,
+    station: str = "",
 ) -> int:
-    """Write an Open-ALAQS meteo.csv.  Returns the number of rows written."""
+    """Write an Open-ALAQS meteo.csv.  Returns the number of rows written.
+
+    Wind speed, direction, Obukhov length and mixing height follow AUSTAL's
+    AKTerm rules (austal_wind_rows); an hour that stays without data is
+    written with ObukhovLength 0, AUSTAL's code for a missing hour."""
+    rows = list(rows)
+    wind = austal_wind_rows(
+        rows,
+        lat=lat,
+        lon=lon,
+        mixing_height_cap_m=mixing_height_cap_m,
+        night_rule=night_rule,
+        seed=seed,
+        station=station,
+    )
     n = 0
     with open(out_path, "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(_COLUMNS)
-        for r in rows:
+        for r, wr in zip(rows, wind):
             temp_k = "" if r["temp_c"] is None else f"{r['temp_c'] + 273.15:.2f}"
             p_pa_str = "" if r["qnh_hpa"] is None else f"{r['qnh_hpa'] * 100.0:.0f}"
             if (
@@ -638,8 +871,6 @@ def write_alaqs_meteo_csv(
                 q_str = ""
             rh_str = "" if r["rh"] is None else f"{r['rh']:.3f}"
 
-            L, MH, _pg = _per_row_l_and_mh(r, lat, lon, mixing_height_cap_m, night_rule)
-
             w.writerow(
                 [
                     scenario,
@@ -648,15 +879,13 @@ def write_alaqs_meteo_csv(
                     q_str,
                     rh_str,
                     p_pa_str,
-                    "" if r["wind_speed_ms"] is None else f"{r['wind_speed_ms']:.2f}",
-                    # Round first, then wrap: a mean of 359.5 or more is north (0).
-                    (
-                        "999"
-                        if r["wind_dir_deg"] is None
-                        else str(int(round(r["wind_dir_deg"])) % 360)
-                    ),
-                    f"{L:.0f}",
-                    f"{MH:.1f}",
+                    # AUSTAL's AKTerm rules (austal_wind_rows): at least
+                    # 0.7 m/s, a direction for every hour, north as 360,
+                    # ObukhovLength 0 for an hour without data.
+                    f"{wr['ua']:.2f}",
+                    _format_direction(wr["ra"]),
+                    f"{wr['L']:.0f}",
+                    f"{wr['MH']:.1f}",
                 ]
             )
             n += 1
@@ -830,17 +1059,19 @@ def build_windrose_html(rows: Iterable[dict], icao: str) -> str:
     ]
     rows = list(rows)
 
-    valid = [
-        r
-        for r in rows
-        if r.get("wind_speed_ms") is not None and r.get("wind_dir_deg") is not None
-    ]
-    n_total = len(valid)
+    # Observed hours only: the hourly records keep the reported wind (calm
+    # and VRB hours have no direction; the directions AUSTAL's rules give
+    # them are set only when the CSV is written).  Calms are counted from
+    # the raw speed whatever the direction (before November 2026 a calm hour
+    # never had a direction, so the calm share shown was always 0 %).
+    with_speed = [r for r in rows if r.get("wind_speed_ms") is not None]
+    n_total = len(with_speed)
     if n_total == 0:
         return f'<p style="color:#888;padding:1rem 0;">No wind data for {icao}</p>'
 
-    n_calm = sum(1 for r in valid if r["wind_speed_ms"] < 0.5)
+    n_calm = sum(1 for r in with_speed if r["wind_speed_ms"] < 0.5)
     calms_pct = round(100.0 * n_calm / n_total, 1)
+    valid = [r for r in with_speed if r.get("wind_dir_deg") is not None]
 
     # 16 sectors x 4 speed bins (0.5-2, 2-5, 5-10, >=10 m/s).  Calms (<0.5)
     # are excluded from the rose bars and reported separately above.
@@ -1164,12 +1395,19 @@ def filter_window(
     end: dt.datetime,
     stats: dict,
 ) -> Iterator[Tuple[dt.datetime, str]]:
-    """Drop records outside [start, end] UTC.  Tallies drops in stats."""
+    """Drop records outside the study hours UTC: from `start` to the end of
+    the hour that `end` labels (`end` is inclusive of the last hour, whose
+    row averages its reports from hh:00 to hh:59).  Tallies drops in stats.
+
+    Until November 2026 the window closed at `end` itself, so the reports of
+    the last hour after hh:00 were dropped and the hour was forward-filled
+    from the hour before."""
     s = start if start.tzinfo else start.replace(tzinfo=dt.timezone.utc)
     e = end if end.tzinfo else end.replace(tzinfo=dt.timezone.utc)
+    e_excl = e.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
     n_dropped = 0
     for t, m in stream:
-        if t < s or t > e:
+        if t < s or t >= e_excl:
             n_dropped += 1
             continue
         yield t, m
@@ -1396,6 +1634,15 @@ def main(argv: Optional[list] = None) -> int:
         "presence) falls below this fraction.  Default 0.7.",
     )
     p.add_argument(
+        "--seed",
+        type=int,
+        default=ASM.DEFAULT_SEED,
+        help="Seed of the random numbers of AUSTAL's AKTerm rules (spreading "
+        "within the reporting step, directions of long calms and of VRB "
+        f"winds).  Default {ASM.DEFAULT_SEED}, AUSTAL's own; a run is "
+        "reproducible for a given seed.",
+    )
+    p.add_argument(
         "--plots-dir",
         default=None,
         help="If set, write the stability and windrose HTML plots into this "
@@ -1453,6 +1700,8 @@ def main(argv: Optional[list] = None) -> int:
         lon=args.lon,
         mixing_height_cap_m=args.mixing_height,
         night_rule=args.night_rule,
+        seed=args.seed,
+        station=args.station,
     )
 
     mode = "PG-classified" if args.lat is not None else "fixed-neutral"

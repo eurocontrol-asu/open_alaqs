@@ -22,8 +22,11 @@ pins headers and SI units). Here we pin:
        `%5.0f`.
 
 Fix:
-  - METAR writer: emit '999' (AUSTAL calm-variable convention)
-    when wind_dir_deg is None. Numeric value, no NULL leakage.
+  - METAR writer: emit a numeric direction when wind_dir_deg is None.
+    Until November 2026 this was '999'; AUSTAL reads a time series
+    literally (999 became 279 deg), so calm and VRB hours now get the
+    direction interpolated or persisted from the neighbouring observed
+    hours (fill_wind_directions), and a lone VRB series gets 360.
   - AmbientCondition: pass the same numeric default to
     `convertToFloat` that's used in the `else` branch. None / empty
     / unparseable all become the documented default instead of
@@ -91,24 +94,46 @@ def _run_script(metar_lines, start, end, mixing_height=914.4):
 
 
 # ---------------------------------------------------------------------------
-# METAR writer: VRB emits '999', not empty
+# METAR writer: VRB emits a numeric direction, not empty
 # ---------------------------------------------------------------------------
 
 
 class TestMetarWriterEmitsCalmVariableNumeric:
-    def test_vrb_writes_999(self):
-        """A METAR with VRB winds must produce '999' in the
-        WindDirection column, not empty string."""
+    def test_vrb_alone_gets_a_direction(self):
+        """A lone VRB03KT hour (3 kt: the wind all the way round, WMO) gets a
+        uniformly random direction, as AUSTAL does for DD > 360; never 999
+        or empty, because AUSTAL reads the series value literally."""
         metars = [
             "EHRD 010700Z VRB03KT 9999 SCT020 07/05 Q1016 NOSIG",
         ]
         _, rows = _run_script(metars, "2025-12-01T07:00", "2025-12-01T07:00")
         assert len(rows) == 1
-        wd = rows[0]["WindDirection(degrees)"]
-        assert wd == "999", (
-            f"VRB METAR should yield WindDirection='999' (AUSTAL calm-"
-            f"variable convention); got {wd!r}."
-        )
+        wd = int(rows[0]["WindDirection(degrees)"])
+        assert 1 <= wd <= 360
+
+    def test_light_vrb_between_observed_hours_is_interpolated(self):
+        """A light VRB hour (VRB02KT) between 240 and 260 is handled like a
+        calm: interpolated, about 250 (the neighbours are spread by +-5)."""
+        metars = [
+            "EHRD 010600Z 24010KT 9999 SCT020 07/05 Q1016 NOSIG",
+            "EHRD 010700Z VRB02KT 9999 SCT020 07/05 Q1016 NOSIG",
+            "EHRD 010800Z 26010KT 9999 SCT020 08/06 Q1016 NOSIG",
+        ]
+        _, rows = _run_script(metars, "2025-12-01T06:00", "2025-12-01T08:00")
+        wd = [int(r["WindDirection(degrees)"]) for r in rows]
+        assert abs(wd[0] - 240) <= 5 and abs(wd[2] - 260) <= 5
+        assert abs(wd[1] - (wd[0] + wd[2]) / 2) <= 1.5
+
+    def test_calm_hour_writes_minimum_wind(self):
+        """A calm METAR (00000KT) is written with 0.7 m/s, not 0.00:
+        AUSTAL takes 0 m/s literally (u* = 0.0004 m/s, no turbulence)."""
+        metars = [
+            "EHRD 010600Z 24010KT 9999 SCT020 07/05 Q1016 NOSIG",
+            "EHRD 010700Z 00000KT 9999 SCT020 07/05 Q1016 NOSIG",
+        ]
+        _, rows = _run_script(metars, "2025-12-01T06:00", "2025-12-01T07:00")
+        assert rows[1]["WindSpeed(m/s)"] == "0.70"
+        assert 1 <= int(rows[1]["WindDirection(degrees)"]) <= 360
 
     def test_numeric_dir_writes_as_normal(self):
         """A METAR with a numeric direction (e.g. 24010KT) must still
@@ -120,10 +145,9 @@ class TestMetarWriterEmitsCalmVariableNumeric:
         _, rows = _run_script(metars, "2025-12-01T07:00", "2025-12-01T07:00")
         assert len(rows) == 1
         wd = rows[0]["WindDirection(degrees)"]
-        # METAR 24010 → wind from 240°
-        assert (
-            wd == "240"
-        ), f"Numeric METAR direction 24010 should yield '240'; got {wd!r}."
+        # METAR 24010 → wind from 240°, spread within the reporting step
+        # (+-5 deg, AUSTAL's step 2)
+        assert abs(int(wd) - 240) <= 5, f"24010 should yield 240 +- 5; got {wd!r}."
 
     def test_no_empty_cells_in_output(self):
         """Stronger property: for any mix of VRB and numeric, the

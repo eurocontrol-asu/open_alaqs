@@ -54,18 +54,45 @@ script writes exactly that format.
    directions are averaged on the circle (mean of the unit vectors), so
    reports either side of north average to north (010° and 350° give 0°,
    not 180°).
-7. Forward-fills any hour with no observation from the most recent good hour.
+7. Carries the temperature, humidity, pressure and cloud of the most recent
+   good hour forward into an hour with no observation, but not the wind
+   (step 9).
 8. When `--lat` and `--lon` are provided, classifies each hour into a
    Pasquill-Gifford stability class A-F using wind, oktas and the solar
    elevation at mid-hour, applies the night-time humidity correction
    (`--night-rule`, default `sky_eps`), then emits the corresponding
    `ObukhovLength` and `MixingHeight`. Without `--lat/--lon` the script emits a constant
    neutral atmosphere.
-9. Writes the CSV in the plugin's meteo.csv format. Hours without a wind
-   direction are written as `999` (see [Limitations](#limitations)).
+9. Writes the CSV in the plugin's meteo.csv format, with the wind and
+   stability of every hour as AUSTAL's own conversion of an AKTerm would make
+   them (see [AUSTAL's rules for the wind](#austals-rules-for-the-wind)).
 10. Prints a coverage report to stderr: source used, records retained,
     observed vs. forward-filled hours, per-field presence. Warns if
     coverage falls below `--coverage-floor` (default 70%).
+
+## AUSTAL's rules for the wind
+
+AUSTAL reads an explicit time series literally, "als umgesetzte AKTerm"
+(program description 3.5.2): it expects the conversion it applies to an
+AKTerm to have been done already. The script therefore applies that
+conversion itself, step by step as `TalAKT.c` (AUSTAL 3.3.0) does. The rules
+are in `open_alaqs/core/tools/austal_series_meteo.py`, shared with both
+`series.dmna` writers (the plugin and the standalone/Dataiku pipeline), which
+apply them again to a meteo file from any other source.
+
+| Step | AUSTAL (AKTerm) | This script |
+|---|---|---|
+| Reporting step | every value spread at random within its reporting step, the width set by the original resolution (a direction stored in degrees but reported in tens is spread by +-5 degrees) | every hourly value spread by the full step: directions +-5 degrees, speeds +-0.5 kt (above half a knot), also when the hour averages several reports; such a mean lies on a finer lattice (5 degrees and half knots for two reports), whose lines a spread over the full step removes as well; the stability class is taken before the spreading |
+| Variable wind | DD > 360: uniformly random direction | VRB "all the way round" (3 kt or more under WMO rules; above 6 kt at US stations, FAA JO 7900.5E): uniformly random direction |
+| Gaps | 1 or 2 hours interpolated (speed, direction, class); longer gaps invalid | the same; an invalid hour is written with `ObukhovLength` 0, AUSTAL's code for a missing hour, which AUSTAL leaves out of the run and of the averages |
+| Calms | speed 0, any direction; 1 or 2 hours between hours with wind interpolated, longer calms drawn from the site's low-wind (up to 1.25 m/s) directions of the hour's class | the same; a light VRB hour (below 3 kt, or 6 kt or less at US stations) is handled like a calm, a deliberate difference: AUSTAL would draw a uniformly random direction, but such a wind did not go all the way round |
+| Minimum speed | below 0.75 m/s becomes 0.7 m/s | the same |
+| Rounding | 1 degree, north written as 360; 0.1 m/s | the same |
+
+The random numbers come from a fixed seed (`--seed`, default 11111, AUSTAL's
+own), so a run is reproducible. The stability class, `ObukhovLength` and
+`MixingHeight` of an hour with a report do not depend on these rules; a gap
+hour that is interpolated gets the class interpolated as AUSTAL does.
 
 ## Supported input formats
 
@@ -294,6 +321,8 @@ Options:
   it caps the PG-derived value.
 - `--night-rule {sky_eps,baseline,T20+Td15,T20}` night-time humidity
   correction of the stable classes (see *Stability classification*).
+- `--seed <int>` seed of the random numbers of AUSTAL's rules (default
+  11111); see [AUSTAL's rules for the wind](#austals-rules-for-the-wind).
   Default `sky_eps`; `baseline` gives the classical table.
 - `--source {auto,iem-csv,ogimet,raw}` input format. Default `auto`.
 - `--anchor-year-month YYYY-MM` anchor year/month for `--source raw`.
@@ -317,23 +346,18 @@ Options:
   month-rollover heuristic (day-of-month decreasing by more than 5 days
   triggers a month advance). For out-of-order files, prefer the IEM CSV
   or Ogimet adapters which carry an authoritative timestamp.
-* **Forward-fill is unbounded** in the script's current implementation.
-  An hour with no observation inherits the previous hour's values
-  indefinitely. The coverage report surfaces this, but the script does
-  not enforce a hard cap on the gap length.
-* **Hours without a direction are written as `999`** (no report of the
-  hour gives one: missing, VRB or calm). AUSTAL 3.3.0 does **not** treat
-  `ra = 999` in an explicit `series.dmna` as variable: it uses it as 279°
-  (999 − 720). Its random direction for DD > 360 belongs to the AKTerm
-  conversion only (`TalAKT.c`), and the explicit series is read as already
-  converted (program description section 3.5.2; tested with
-  3.3.0-WI-x). Replace 999 before an AUSTAL run, for example with the
-  direction of the nearest hour that has one.
-* **No minimum wind speed is applied.** AUSTAL sets winds below 0.75 m/s
-  to 0.7 m/s only when it converts an AKTerm (`TalAKT.c`), not in an
-  explicit `series.dmna`, where very low winds pass unchanged and give very
-  high concentrations. Apply a floor (for example 0.7 m/s) to the CSV if
-  needed.
+* **Temperature, humidity, pressure and cloud are forward-filled without
+  limit** into hours with no observation (the emission calculation needs
+  them). The wind is not: such hours follow AUSTAL's gap rule.
+* **CSVs written before November 2026 should be regenerated** before an
+  AUSTAL run. They carried `999` for calm, VRB and missing directions
+  (AUSTAL reads an explicit `series.dmna` literally and used 999 as 279
+  degrees) and `0.00` m/s for calms (AUSTAL then derives u* of order
+  0.0004 m/s and no turbulence; tested with 3.3.0-WI-x and the `-p` profile
+  output), and they forward-filled the wind. The series writers of the
+  plugin and the standalone apply AUSTAL's rules to such files too (999 with
+  wind is a variable wind, 999 with 0 m/s a calm), but the reporting-step
+  spreading and the VRB distinction need the METARs.
 * **The night-time humidity correction was validated in warm climates**
   (May to September, six stations). At mid-latitude sites the night sky
   emissivity rarely exceeds 0.85, so `sky_eps` changes few hours there.
