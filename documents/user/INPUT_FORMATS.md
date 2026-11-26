@@ -69,12 +69,12 @@ Hourly ambient conditions for the emission calculation (BFFM2, NOx correction, m
 | `Humidity(kg_water/kg_dry_air)` | kg/kg | yes (column) | Humidity ratio. Not used by the emission calculation: the humidity is derived from the relative humidity. | 0.00634 |
 | `RelativeHumidity(0-1)` | fraction | yes (column) | Relative humidity, 0 to 1 (not percent). | 0.6 |
 | `SeaLevelPressure(Pa)` | Pa | yes (column) | Sea-level pressure (QNH × 100, not hPa). | 101325 |
-| `WindSpeed(m/s)` | m/s | yes (column) | Wind speed at the anemometer. | 0 |
-| `WindDirection(degrees)` | degrees | yes (column) | Direction the wind comes from (0 = north). | 0 |
-| `ObukhovLength(m)` | m | yes (column) | Atmospheric stability; 99999 is neutral. | 99999 |
+| `WindSpeed(m/s)` | m/s | yes (column) | Wind speed at the anemometer. | 0 (for AUSTAL: no data) |
+| `WindDirection(degrees)` | degrees | yes (column) | Direction the wind comes from (0 or 360 = north; above 360, e.g. 999, a variable wind). | no data |
+| `ObukhovLength(m)` | m | yes (column) | Atmospheric stability; 99999 is neutral; 0 marks an hour without meteorology (AUSTAL's code). | 99999 |
 | `MixingHeight(m)` | m | yes (column) | Mixing height. Also the LTO ceiling for aircraft in that hour. | 914.4 |
 
-Each calculation interval uses the meteo row nearest to its start. A row whose temperature or pressure is not a positive number stops the calculation with a message naming the row's date. How the values are used aloft is described in [Ambient conditions aloft](../methods/ATMOSPHERE_ALOFT.md). To build the file from METAR reports, see [`scripts/README_metar_to_alaqs_meteo.md`](../../scripts/README_metar_to_alaqs_meteo.md).
+Each calculation interval uses the meteo row nearest to its start. A row whose temperature or pressure is not a positive number stops the calculation with a message naming the row's date. For AUSTAL, OpenALAQS writes the wind by AUSTAL's own rules: an hour with no row of its own, an empty wind speed, or an empty direction with wind has no meteorology and is interpolated or written as invalid, a speed of 0 is a calm; see [How the meteorology is written](DISPERSION_AUSTAL.md#how-the-meteorology-is-written). How the values are used aloft is described in [Ambient conditions aloft](../methods/ATMOSPHERE_ALOFT.md). To build the file from METAR reports, see [`scripts/README_metar_to_alaqs_meteo.md`](../../scripts/README_metar_to_alaqs_meteo.md).
 
 Example (header and first two rows of `example/training/training_meteo.csv`):
 
