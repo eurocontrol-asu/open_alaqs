@@ -4,12 +4,17 @@
 observations into the `meteo.csv` file Open-ALAQS reads during *Calculate
 Emissions Inventory*. This page is for users who build that file from
 airport weather reports. The script needs no external Python packages
-(standard library only) and no QGIS.
+(standard library only) and no QGIS. Run it from an OpenALAQS repository
+checkout: it loads AUSTAL's rules for the wind from
+`open_alaqs/core/tools/austal_series_meteo.py` by file path (the plugin
+package itself is not imported), so a copy of the script on its own stops with
+an error naming that file.
 
 Contents:
 
 - [What the plugin expects in meteo.csv](#what-the-plugin-expects-in-meteocsv)
 - [What this script does](#what-this-script-does)
+- [AUSTAL's rules for the wind](#austals-rules-for-the-wind)
 - [Supported input formats](#supported-input-formats)
 - [Source-quality checks](#source-quality-checks)
 - [Stability classification (Pasquill-Gifford)](#stability-classification-pasquill-gifford)
@@ -30,15 +35,21 @@ script writes exactly that format.
 
 1. Reads METAR observations from stdin or a file in one of three auto-detected
    formats (see *Supported input formats* below).
-2. Parses each observation: timestamp, wind, temperature, dewpoint, QNH,
-   sky condition (cloud cover in oktas). A reported direction of `360`
-   (north) is stored as 0; `VRB` and calm (`00000KT`) reports carry no
-   direction.
+2. Checks that each record is a single report of the station (see
+   `--station` under [Usage](#usage)): it must start with its header
+   (station code and `DDHHMMZ`), hold no second report, and, with
+   `--station`, name that station. The station and time come from the
+   header. Then parses wind, temperature, dewpoint, QNH and sky condition
+   (cloud cover in oktas). A reported direction of `360` (north) is stored
+   as 0; `VRB` and calm (`00000KT`) reports carry no direction.
 3. Field-by-field plausibility check: temperature within [-90, +60] °C, QNH
    within [870, 1085] hPa, wind speed within [0, 250] kt, wind direction
    within [0, 360) °. Out-of-range fields are nulled (the row is kept).
-4. Filters records to the `[--start, --end]` window. Deduplicates exact
-   `(timestamp, METAR text)` pairs. On `(timestamp, different text)`
+4. Filters records to the study window, from `--start` to the end of the
+   hour labelled `--end` (the last hour's reports after hh:00 are kept).
+   The report checks of step 2 run before the de-duplication, so a garbled
+   record cannot replace a valid report of the same minute. Deduplicates
+   exact `(timestamp, METAR text)` pairs. On `(timestamp, different text)`
    collisions (e.g. METAR + amendment at the same minute) keeps the last
    record in input order.
 5. Computes:
@@ -58,8 +69,9 @@ script writes exactly that format.
    good hour forward into an hour with no observation, but not the wind
    (step 9).
 8. When `--lat` and `--lon` are provided, classifies each hour into a
-   Pasquill-Gifford stability class A-F using wind, oktas and the solar
-   elevation at mid-hour, applies the night-time humidity correction
+   Pasquill-Gifford stability class A-F using the hourly mean wind speed
+   (before the spreading and the minimum speed of step 9), oktas and the
+   solar elevation at mid-hour, applies the night-time humidity correction
    (`--night-rule`, default `sky_eps`), then emits the corresponding
    `ObukhovLength` and `MixingHeight`. Without `--lat/--lon` the script emits a constant
    neutral atmosphere.
@@ -135,9 +147,9 @@ Be polite when fetching: Ogimet documents 5 s minimum between requests.
 
 ### Raw METAR (`--source raw`)
 
-Sniff signal: first line is a METAR string with no leading timestamp
-(starts with the literal `METAR ` / `SPECI ` header or with a 4-letter
-ICAO code followed by `DDHHMMZ`).
+Sniff signal: first line is a METAR string with no leading timestamp that
+starts with a report header: optional `METAR`/`SPECI` and `COR` (in either
+order), a 3- or 4-character station code, the `DDHHMMZ` group.
 
 One METAR per line. No leading external timestamp, so the script
 constructs the year/month from `--anchor-year-month` (or `--start` if the
@@ -167,6 +179,9 @@ Every run emits a coverage report on stderr. Example:
   dropped (outside window): 1
   exact duplicates:       0
   collisions kept latest: 0
+  rejected (no header):   0
+  rejected (2+ reports):  0
+  rejected (other stn):   0
   parse failures:         0
   parsed observations:    17513
   hourly rows total:      8760
@@ -182,6 +197,12 @@ presence) drops below `--coverage-floor` (default 70%), a `[coverage]
 WARNING:` line is appended and the script exits with status 0 but logs
 which indicator failed. Use this to spot sparse sources before you feed
 the meteo.csv into Open-ALAQS.
+
+The `rejected` lines count the records that are not used (step 2): no
+report header, more than one report in the record, or a report of another
+station; the last line lists those stations, e.g. `rejected (other stn): 3
+(PHNG 3)`. With an IEM CSV, a line `kept (IEM code): 412 (FAI)` counts the
+records filed under IEM's own identifier of the station (see `--station`).
 
 ## Stability classification (Pasquill-Gifford)
 
@@ -231,7 +252,10 @@ When `--lat` and `--lon` are supplied:
 If `--lat` and `--lon` are omitted, `ObukhovLength` is fixed at 99999
 (effectively neutral) and `MixingHeight` is fixed at the value of
 `--mixing-height` (default 914.4 m). This matches the legacy behaviour
-of the script and the plugin's own training data.
+of the script and the plugin's own training data. In both modes an hour
+left without wind by AUSTAL's gap rule is written with `ObukhovLength` 0,
+AUSTAL's code for a missing hour (see
+[AUSTAL's rules for the wind](#austals-rules-for-the-wind)).
 
 ## What this script does NOT do
 
@@ -325,8 +349,8 @@ Options:
   which outside the contiguous US is not the ICAO code without a prefix
   (`METAR FAI ...` for PAFA, `HNL` for PHNL, `YYZ` for CYYZ). The codes
   learned this way are listed in the coverage report; the other stations of
-  a multi-station download stay rejected. Whatever `--station`, a record must start with a
-  report header (optional `METAR`/`SPECI` and `COR`, the station code, the
+  a multi-station download stay rejected. Whatever `--station`, a record
+  must start with a report header (optional `METAR`/`SPECI` and `COR`, the station code, the
   `DDHHMMZ` time group) and hold one report only: a second time group before
   the remarks, or a second report header anywhere (`METAR WIBB 052130Z ...`
   in the remarks), rejects it; time groups in the remarks (`LAST OBS/NEXT
@@ -341,9 +365,10 @@ Options:
   it caps the PG-derived value.
 - `--night-rule {sky_eps,baseline,T20+Td15,T20}` night-time humidity
   correction of the stable classes (see *Stability classification*).
-- `--seed <int>` seed of the random numbers of AUSTAL's rules (default
-  11111); see [AUSTAL's rules for the wind](#austals-rules-for-the-wind).
   Default `sky_eps`; `baseline` gives the classical table.
+- `--seed <int>` seed of the random numbers of AUSTAL's rules (default
+  11111, AUSTAL's own); see
+  [AUSTAL's rules for the wind](#austals-rules-for-the-wind).
 - `--source {auto,iem-csv,ogimet,raw}` input format. Default `auto`.
 - `--anchor-year-month YYYY-MM` anchor year/month for `--source raw`.
   Defaults to the year/month of `--start`.
@@ -369,6 +394,10 @@ Options:
 * **Temperature, humidity, pressure and cloud are forward-filled without
   limit** into hours with no observation (the emission calculation needs
   them). The wind is not: such hours follow AUSTAL's gap rule.
+* **Wind is read in knots only** (`KT`). Stations that report in m/s
+  (`MPS`, e.g. in Russia, China and Mongolia) or km/h (`KMH`) give no wind,
+  so with AUSTAL's gap rule all their hours are written as invalid hours
+  (`ObukhovLength` 0). The coverage report shows it as `wind present: 0`.
 * **CSVs written before November 2026 should be regenerated** before an
   AUSTAL run. They carried `999` for calm, VRB and missing directions
   (AUSTAL reads an explicit `series.dmna` literally and used 999 as 279
@@ -417,9 +446,13 @@ return _validate(obs)
 ```
 
 The rest of the pipeline stays the same; the script will still emit
-Kelvin, Pa, kg/kg, fraction-RH, and PG-classified L/MH because the unit
-conversions and stability logic live in `write_alaqs_meteo_csv`, not in
-`parse_metar`.
+Kelvin, Pa, kg/kg, fraction-RH, PG-classified L/MH and AUSTAL's rules for
+the wind, because the unit conversions, the stability logic and the wind
+rules live in `write_alaqs_meteo_csv` and `austal_wind_rows`, not in
+`parse_metar`. Keep the first lines of the in-house `parse_metar` (the
+`report_problem` check); the station and report checks of `filter_reports`
+run before `parse_metar` and are not affected. `python-metar` also reads
+winds in `MPS` and `KMH`, which the in-house parser does not.
 
 See also:
 

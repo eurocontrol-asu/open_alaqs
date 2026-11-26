@@ -4,9 +4,11 @@ metar_to_alaqs_meteo.py
 ========================
 Prepare an Open-ALAQS-compatible meteo.csv from a stream of METAR observations.
 
-This is a standalone utility.  It is NOT invoked by the Open-ALAQS plugin at
-run time; users run it once to produce the meteo.csv that the plugin reads
-during "Calculate Emissions Inventory".
+This is a standalone utility (standard library only, no QGIS).  It is NOT
+invoked by the Open-ALAQS plugin at run time; users run it once to produce
+the meteo.csv that the plugin reads during "Calculate Emissions Inventory".
+Run it from a repository checkout: it loads AUSTAL's rules for the wind from
+open_alaqs/core/tools/austal_series_meteo.py by file path.
 
 Scope
 -----
@@ -14,6 +16,9 @@ Scope
     * IEM ASOS CSV  : "station,valid,metar" header
     * Ogimet text   : leading 12-digit YYYYMMDDHHMM timestamp per line
     * Raw METAR     : one METAR per line, anchored to a year/month
+- Uses a record only when it is a single report of the station: it starts
+  with its header (station code, DDHHMMZ), holds no second report and, with
+  --station, names that station (filter_reports, before the de-duplication).
 - Computes per-observation ambient temperature (K), pressure (Pa), relative
   humidity (fraction), specific humidity (kg/kg), and wind components,
   hourly-averaged over the study period.
@@ -23,6 +28,11 @@ Scope
   Nieuwstadt 1981).  Without lat/lon, falls back to a fixed neutral
   atmosphere (L = 99999 m, MH = 914.4 m or whatever --mixing-height
   specifies).
+- Writes the wind and stability of every hour as AUSTAL's own conversion of
+  an AKTerm would make them (austal_wind_rows): spreading within the
+  reporting step, gaps and calms of 1 or 2 hours interpolated, longer calms
+  and VRB winds given a direction, speeds below 0.75 m/s raised to 0.7 m/s,
+  longer gaps written as invalid hours (ObukhovLength 0).
 - Writes a CSV with columns matching the Open-ALAQS meteo.csv schema EXACTLY
   as core/interfaces/AmbientCondition.py reads it (header names with unit
   suffixes, SI units throughout).
@@ -40,8 +50,9 @@ NOT include network code; fetch upstream, then pipe in.  Recommended:
       rate-limited.  NB: the request's day2/month2/year2 is treated as an
       EXCLUSIVE upper bound; to fetch through 31 December 2025 inclusive,
       set the upper bound to 2026/1/1.
-  * NOAA Aviation Weather Center text data service
-      https://aviationweather.gov/adds/dataserver  (bulk METAR endpoint).
+  * NOAA Aviation Weather Center Data API
+      https://aviationweather.gov/data/api/  (replaces the retired ADDS
+      text data server).
   * ogimet.com historic METAR archive.  Useful for dates more than a week
       old.  Rate-limited (5 s minimum between requests).
   * pymetar / python-metar pip packages: thin wrappers over the above.
@@ -99,12 +110,14 @@ CSV.  Column order is fixed:
     Humidity(kg_water/kg_dry_air)          specific humidity, mixing ratio
     RelativeHumidity(0-1)                  fraction (NOT percent)
     SeaLevelPressure(Pa)                   Pascals (NOT hPa)
-    WindSpeed(m/s)                         metres per second
-    WindDirection(degrees)                 0-360 true, "999" if missing/VRB
-    ObukhovLength(m)                       metres; 99999 = effectively neutral
+    WindSpeed(m/s)                         metres per second, at least 0.7
+    WindDirection(degrees)                 1-360 true (north = 360), always set
+    ObukhovLength(m)                       metres; 99999 = effectively neutral,
+                                           0 = invalid hour (AUSTAL's code)
     MixingHeight(m)                        metres
 
-Missing observations in an hour are forward-filled from the previous hour.
+An hour without an observation carries the temperature, humidity, pressure
+and cloud of the previous hour forward; its wind follows AUSTAL's gap rule.
 If the first hour has no observation the script exits with an error.
 
 Usage
@@ -631,7 +644,7 @@ def _load_austal_series_meteo():
         here, os.pardir, "open_alaqs", "core", "tools", "austal_series_meteo.py"
     )
     spec = importlib.util.spec_from_file_location("austal_series_meteo", path)
-    if spec is None or spec.loader is None:
+    if not os.path.isfile(path) or spec is None or spec.loader is None:
         raise ImportError(
             f"austal_series_meteo.py not found at {path}: run the script from "
             "an OpenALAQS repository checkout"
@@ -1469,9 +1482,7 @@ def sniff_format(first_line: str) -> Optional[str]:
         return "iem-csv"
     if re.match(r"^\d{12}\s+(?:METAR|SPECI)\b", s):
         return "ogimet"
-    if re.match(r"^(?:METAR|SPECI)\s+[A-Z]{4}", s) or re.match(
-        r"^[A-Z]{4}\s+\d{6}Z\b", s
-    ):
+    if _RE_HEADER.match(s):
         return "raw"
     return None
 

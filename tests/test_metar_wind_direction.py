@@ -395,3 +395,19 @@ def test_iem_code_end_to_end(tmp_path):
     rows = out.read_text().splitlines()[1:]
     dirs = [int(r.split(",")[7]) for r in rows]
     assert len(dirs) == 3 and abs(dirs[1] - 180) <= 5
+
+
+@pytest.mark.parametrize(
+    "line, fmt",
+    [
+        ("EHRD 010055Z 20019KT 9999 07/05 Q0995", "raw"),
+        ("METAR EHRD 010025Z 20022G32KT 8000 08/05 Q0995", "raw"),
+        ("COR METAR SEGU 061600Z 19005KT 9999 25/20 Q1010", "raw"),
+        ("METAR CYS 061801Z AUTO 27011KT 05/M05 A2980 RMK IEM_GHCNH", "raw"),
+        ("202501010025 METAR EHRD 010025Z 20022G32KT 08/05 Q0995=", "ogimet"),
+        ("station,valid,metar", "iem-csv"),
+        ("KALK 160756 NO CARRIER RING CONNECT", None),
+    ],
+)
+def test_sniff_uses_the_report_header(line, fmt):
+    assert M.sniff_format(line) == fmt
