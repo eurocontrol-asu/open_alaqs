@@ -192,3 +192,72 @@ def test_grid_file_form_line_has_type_letter():
     assert (
         '"Eq%5.1f"' in form_line
     ), f"grid file form token 'Eq%5.1f' not in: {form_line!r}"
+
+
+def test_series_wind_fields_follow_austal_rules():
+    """The standalone writer applies AUSTAL's AKTerm rules
+    (austal_series_meteo.series_wind): speed below 0.75 m/s raised to
+    0.7 m/s, a calm of 1 hour interpolated, north with wind written as 360,
+    an hour absent from the CSV invalid unless it closes a 1 or 2 hour gap."""
+    from austal_prep.writers.series_dmna import _series_wind_fields
+
+    rows = [
+        {
+            "wind_direction_deg": 240.0,
+            "wind_speed_ms": 3.0,
+            "obukhov_length_m": 99999.0,
+        },
+        {
+            "wind_direction_deg": 999.0,
+            "wind_speed_ms": 0.0,
+            "obukhov_length_m": 99999.0,
+        },
+        {"wind_direction_deg": 0.0, "wind_speed_ms": 2.0, "obukhov_length_m": 99999.0},
+        {
+            "wind_direction_deg": 250.0,
+            "wind_speed_ms": 0.72,
+            "obukhov_length_m": 99999.0,
+        },
+    ]
+    dirs, speeds, lms, _, stats = _series_wind_fields(rows, 0.1)
+    assert dirs == [240.0, 301.0, 360.0, 250.0]  # 0.5 + (240 + 360)/2, rounded
+    assert speeds == [3.0, 0.7, 2.0, 0.7]
+    assert lms == [99999.0] * 4
+    assert stats["calm_interpolated"] == 1
+
+
+def test_series_wind_fields_nan_and_absent_hours():
+    """NaN (a pandas gap) is no data, as an absent hour (_missing)."""
+    from austal_prep.writers.series_dmna import _series_wind_fields
+
+    nan = float("nan")
+    rows = (
+        [
+            {
+                "wind_direction_deg": 120.0,
+                "wind_speed_ms": 2.0,
+                "obukhov_length_m": 99999.0,
+            },
+            {
+                "wind_direction_deg": nan,
+                "wind_speed_ms": 2.0,
+                "obukhov_length_m": 99999.0,
+            },
+            {
+                "wind_direction_deg": 140.0,
+                "wind_speed_ms": 2.0,
+                "obukhov_length_m": 99999.0,
+            },
+        ]
+        + [{"_missing": True, "obukhov_length_m": 99999.0}] * 3
+        + [
+            {
+                "wind_direction_deg": 150.0,
+                "wind_speed_ms": 2.0,
+                "obukhov_length_m": 99999.0,
+            }
+        ]
+    )
+    dirs, speeds, lms, _, stats = _series_wind_fields(rows, 0.1)
+    assert dirs[1] == 130.0 and stats["gap_interpolated"] == 1
+    assert lms[3:6] == [0.0, 0.0, 0.0] and stats["invalid"] == 3

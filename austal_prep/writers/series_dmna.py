@@ -31,6 +31,7 @@ of the integration interval, by AUSTAL convention).
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List
@@ -41,6 +42,28 @@ from austal_prep.writers._pollutants import (
     DEFAULT_PM10_FINE_FRACTION,
     austal_components,
 )
+from open_alaqs.core.tools import austal_series_meteo as _asm
+from open_alaqs.core.tools import surface_layer_atmosphere as _sla
+
+_log = logging.getLogger(__name__)
+
+
+def _series_wind_fields(meteo_rows, z0):
+    """Wind and stability to write, by AUSTAL's AKTerm rules
+    (open_alaqs.core.tools.austal_series_meteo.series_wind, shared with the
+    plugin's AUSTALOutputModule). A row is without data when load_meteo marks
+    it `_missing` (hour absent from the CSV), when its speed is missing, or
+    when its direction is missing while the speed is not 0.
+
+    Returns (directions, speeds, obukhov, mixing_heights, stats)."""
+    return _asm.series_wind(
+        [r.get("wind_direction_deg") for r in meteo_rows],
+        [r.get("wind_speed_ms") for r in meteo_rows],
+        [r.get("obukhov_length_m") for r in meteo_rows],
+        z0,
+        missing=[bool(r.get("_missing")) for r in meteo_rows],
+        mixing_heights=[r.get("mixing_height_m") for r in meteo_rows],
+    )
 
 
 def _timestamp_string(ts: datetime) -> str:
@@ -64,8 +87,13 @@ def write_series(
     pm10_fine_fraction: float = DEFAULT_PM10_FINE_FRACTION,
     per_source_legacy: List[bool] = None,
     normalize_to_year_start: bool = True,
+    z0: float = None,
 ) -> Path:
     """Write series.dmna. Returns out_path on success.
+
+    The wind and stability columns follow AUSTAL's AKTerm rules
+    (_series_wind_fields); z0 (m) selects the column of the TA Luft class
+    table, as AUSTAL does; None takes the site default.
 
     The (source_id, pollutant) columns appear only for combinations
     where source_emits_pollutant is True. This avoids emitting a long
@@ -181,15 +209,33 @@ def write_series(
     # The ts column is shifted by -t_delta so AUSTAL sees a run that
     # starts at yyyy-01-01.01:00:00; meteo/rates lookups stay keyed
     # by the real ts.
+    if z0 is None:
+        z0 = _sla.site_parameters()[0]
+    w_dirs, w_speeds, w_lms, w_hms, w_stats = _series_wind_fields(
+        [meteo[ts] for ts in timestamps], float(z0)
+    )
+    msg = _asm.availability_message(w_stats)
+    if msg:
+        _log.info(msg)
+    if w_stats["availability"] < _asm.AVAILABILITY_TA_LUFT:
+        _log.warning(
+            "series.dmna: %.1f %% of the hours have valid meteorology; TA Luft "
+            "asks for at least 90 %% (AUSTAL lowers the number of allowed "
+            "exceedances accordingly)",
+            100.0 * w_stats["availability"],
+        )
     for h_idx, ts in enumerate(timestamps):
         meteo_row = meteo[ts]
         cols: List[str] = []
         cols.append(_timestamp_string(ts - t_delta))
-        cols.append(f"{meteo_row['wind_direction_deg']:5.0f}")
-        cols.append(f"{meteo_row['wind_speed_ms']:5.1f}")
-        cols.append(f"{meteo_row['obukhov_length_m']:7.1f}")
+        cols.append(f"{w_dirs[h_idx]:5.0f}")
+        cols.append(f"{w_speeds[h_idx]:5.1f}")
+        cols.append(f"{w_lms[h_idx]:7.1f}")
         if mixing_height_included:
-            cols.append(f"{meteo_row['mixing_height_m']:7.1f}")
+            hm = w_hms[h_idx]
+            if hm is None:
+                hm = meteo_row["mixing_height_m"]
+            cols.append(f"{hm:7.1f}")
         # Per-source iq column: which eNNNN.dmna file to read for
         # this hour. In time_indexed mode there's only e0001.dmna per
         # source, so iq=1 always. In legacy mode iq numbers hours

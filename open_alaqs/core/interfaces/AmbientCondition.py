@@ -10,6 +10,13 @@ from open_alaqs.core.tools.Singleton import Singleton
 
 logger = get_logger(__name__)
 
+# Wind direction of an hour whose meteo cell is empty, unparseable or absent:
+# NaN, i.e. no data. Not 0.0 (0 is a real direction, north) and not 999 (in an
+# AKTerm a direction above 360 is a variable wind, "umlaufend"). The series
+# writer (open_alaqs.core.tools.austal_series_meteo) treats an hour with wind
+# but no direction as an hour without data, as AUSTAL treats one in an AKTerm.
+MISSING_WIND_DIRECTION = float("nan")
+
 
 # Single source of truth for the meteorological CSV column schema. Used both
 # by AmbientCondition.initAmbientCondition (load-time validation/parsing) and
@@ -73,10 +80,20 @@ class AmbientCondition:
             if "WindSpeed" in val
             else 0.0
         )
+        # Whether the speed was given: a missing speed keeps the numeric 0.0
+        # above (used by the emission and atmosphere code), but the AUSTAL
+        # series writer must not take it for a calm (see isWindSpeedGiven).
+        self._wind_speed_given = (
+            "WindSpeed" in val
+            and conversion.convertToFloat(val["WindSpeed"]) is not None
+        )
+        # A missing direction is MISSING_WIND_DIRECTION (NaN): no data.
         self._wind_direction_degrees = (
-            conversion.convertToFloat(val["WindDirection"], default=0.0)
+            conversion.convertToFloat(
+                val["WindDirection"], default=MISSING_WIND_DIRECTION
+            )
             if "WindDirection" in val
-            else 0.0
+            else MISSING_WIND_DIRECTION
         )
         self._mixing_height_m = (
             conversion.convertToFloat(
@@ -146,9 +163,15 @@ class AmbientCondition:
 
     def setWindSpeed(self, var):
         self._wind_speed_in_m_s = var
+        self._wind_speed_given = var is not None
 
     def getWindDirection(self):
         return self._wind_direction_degrees
+
+    def isWindSpeedGiven(self):
+        """False when the meteo row had no usable wind speed (the speed is
+        then 0.0, which is not a calm)."""
+        return getattr(self, "_wind_speed_given", True)
 
     def setWindDirection(self, var):
         self._wind_direction_degrees = var

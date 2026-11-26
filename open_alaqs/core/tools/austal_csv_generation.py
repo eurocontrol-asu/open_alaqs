@@ -73,7 +73,10 @@ from typing import Dict, List
 import geopandas as gpd
 
 from open_alaqs.core.alaqslogging import get_logger
-from open_alaqs.core.interfaces.AmbientCondition import AmbientCondition
+from open_alaqs.core.interfaces.AmbientCondition import (
+    MISSING_WIND_DIRECTION,
+    AmbientCondition,
+)
 from open_alaqs.core.interfaces.Emissions import Emission
 from open_alaqs.core.modules.AUSTALOutputModule import AUSTALDispersionModule
 from open_alaqs.core.tools.Grid3D import Grid3D
@@ -237,7 +240,11 @@ def parse_meteo_csv(path: str) -> Dict[datetime, "AmbientCondition"]:
                 ),
                 # Written to series.dmna as ua, ra, lm, hm respectively
                 "WindSpeed": _safe_float(row.get("WindSpeed(m/s)"), 0.0),
-                "WindDirection": _safe_float(row.get("WindDirection(degrees)"), 0.0),
+                # Missing direction: 999, filled from the nearest hour by
+                # the series writer (0.0 would be written as north).
+                "WindDirection": _safe_float(
+                    row.get("WindDirection(degrees)"), MISSING_WIND_DIRECTION
+                ),
                 "ObukhovLength": _safe_float(
                     row.get("ObukhovLength(m)"), 99999.0
                 ),  # 99999 = neutral stability

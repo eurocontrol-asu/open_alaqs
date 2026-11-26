@@ -36,6 +36,7 @@ the loader would still cope.
 """
 
 import csv
+import math
 import os
 import subprocess
 import sys
@@ -204,20 +205,20 @@ class TestAmbientConditionEmptyHandling:
 
     def test_empty_wind_direction_yields_default(self):
         ac = AmbientCondition({"WindDirection": ""})
-        assert ac._wind_direction_degrees == 0.0
+        assert math.isnan(ac._wind_direction_degrees)
 
     def test_none_wind_direction_yields_default(self):
         ac = AmbientCondition({"WindDirection": None})
-        assert ac._wind_direction_degrees == 0.0
+        assert math.isnan(ac._wind_direction_degrees)
 
     def test_unparseable_wind_direction_yields_default(self):
         ac = AmbientCondition({"WindDirection": "not a number"})
-        assert ac._wind_direction_degrees == 0.0
+        assert math.isnan(ac._wind_direction_degrees)
 
     def test_999_wind_direction_passes_through(self):
-        """The METAR writer's calm-variable sentinel (999) must reach
-        AmbientCondition unchanged. AUSTAL itself interprets 999 as
-        variable wind."""
+        """999 (what older METAR CSVs carry) reaches AmbientCondition
+        unchanged; the AUSTAL series writer reads it as AUSTAL reads DD > 360
+        in an AKTerm: a variable wind, or a calm when the speed is 0."""
         ac = AmbientCondition({"WindDirection": "999"})
         assert ac._wind_direction_degrees == 999.0
 
@@ -250,7 +251,7 @@ class TestAmbientConditionEmptyHandling:
         existing else-branch defaults. This pins the legacy behavior
         is preserved (the fix only changed the empty-cell path)."""
         ac = AmbientCondition({})
-        assert ac._wind_direction_degrees == 0.0
+        assert math.isnan(ac._wind_direction_degrees)
         assert ac._wind_speed_in_m_s == 0.0
         assert ac._temperature_in_K == 288.15
         assert ac._relative_humidity == 0.6

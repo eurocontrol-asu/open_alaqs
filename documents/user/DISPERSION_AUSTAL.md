@@ -225,8 +225,22 @@ Both paths write the same set of files. For the dialog's Generate options they g
 | File | Content |
 |---|---|
 | `austal.txt` | Main input: title, quality level, site parameters (z0, d0, ha), `hm ?` when the mixing height is included, calculation grid (mesh width, origin, number of meshes), receptor points if any (positions and heights), options string, and one column per AUSTAL source whose values are marked `?` (read from `series.dmna`). |
-| `series.dmna` | Hourly time series: wind direction, wind speed, Obukhov length (and mixing height when included), and for each source the emission grid file index and the emission rate of each pollutant. |
+| `series.dmna` | Hourly time series: wind direction, wind speed, Obukhov length (and mixing height when included), and for each source the emission grid file index and the emission rate of each pollutant. The meteorology follows AUSTAL's own rules; see [How the meteorology is written](#how-the-meteorology-is-written). |
 | `NN/eNNNN.dmna` | 3D emission grids, one subfolder `NN` per AUSTAL source. The non-stationary sources (movements, gates, taxiways) start at `01/` with one file per hour; each stationary source group has its own folder with a single `e0001.dmna` for the whole run. |
+
+### How the meteorology is written
+
+AUSTAL reads the hourly meteorology of `series.dmna` exactly as written: it applies its own rules for calms, variable winds, gaps and low winds only when it converts a DWD AKTerm. OpenALAQS therefore applies those rules when it writes `series.dmna` (from the plugin, the standalone pipeline and the Dataiku recipes alike), so that AUSTAL gets what its own conversion would give:
+
+- **Calm** (wind speed 0, whatever the direction): for 1 or 2 hours between hours with wind, the direction is interpolated; for longer calms it is drawn at random from the site's low-wind directions (up to 1.25 m/s) of the same stability class.
+- **Variable wind** (direction above 360, such as 999, with wind): a random direction.
+- **Low wind**: below 0.75 m/s, the speed is written as 0.7 m/s.
+- **Hours without meteorology** (no meteo row for the hour, an empty wind speed, or an empty direction with wind): gaps of 1 or 2 hours are interpolated; longer gaps are written as invalid hours (Obukhov length 0). AUSTAL leaves invalid hours out of the run and of the averages and reports the availability in `austal.log`. The hours added to complete the first and last day of the run are invalid hours too.
+- **North** is written as 360.
+
+The random choices use a fixed seed, so the same input gives the same `series.dmna`. The log of the calculation counts the hours changed and warns when fewer than 90 % of the hours have valid meteorology, the TA Luft minimum for a year.
+
+Make sure the meteorology covers the study period. The emission calculation uses the nearest meteo row for an hour without one; for AUSTAL such an hour has no meteorology and is written as invalid.
 
 The options string in `austal.txt`, as written by the dialog, is `NOSTANDARD;NOTALUFT;SCINOTAT;Kmax=1` with **NOTALUFT** ticked and `NOSTANDARD;SCINOTAT;Kmax=1` without it. `SCINOTAT` writes the results in scientific notation, so small concentrations keep their digits. `NOSTANDARD` is always set because AUSTAL needs it to read the mixing height from `series.dmna`.
 

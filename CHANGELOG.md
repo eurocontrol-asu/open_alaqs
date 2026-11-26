@@ -91,6 +91,42 @@ ISO 8601.
   (7.5) below the limit for three rows. The table now holds Guidebook factors
   for every stage and power band, for diesel and gasoline (see Changed).
 
+- AUSTAL meteorology (`series.dmna`), plugin, standalone and Dataiku alike:
+  AUSTAL reads an explicit time series literally, "als umgesetzte AKTerm"
+  (program description 3.5.2), but the series was written as it came. Calm
+  hours reached AUSTAL as 0 m/s (no transport, no turbulence for the hour),
+  calm, variable and missing directions as 999 (used by AUSTAL as 279 deg),
+  true-north hours as 999 too, and hours without meteorology as a neutral
+  hour at 0.7 m/s from 999 deg. Both series writers now apply AUSTAL's own
+  AKTerm conversion (`TalAKT.c`, AUSTAL 3.3.0), in the new shared module
+  `open_alaqs/core/tools/austal_series_meteo.py`:
+  - a calm is speed 0, whatever the direction; calms of 1 or 2 hours between
+    hours with wind get the direction interpolated, longer calms one drawn
+    from the site's low-wind (up to 1.25 m/s) directions of the hour's
+    stability class;
+  - a variable wind (direction above 360, e.g. 999, with wind) gets a random
+    direction;
+  - an hour without meteorology (no meteo row for the hour, an empty speed,
+    or an empty direction with wind) is interpolated in a gap of 1 or 2
+    hours and otherwise written as an invalid hour, Obukhov length 0,
+    AUSTAL's code for a missing hour: AUSTAL leaves it out of the run and of
+    the averages and reports the availability. The hours added to complete
+    the first and last day are invalid hours too;
+  - speeds below 0.75 m/s are written as 0.7 m/s; north as 360.
+  Random choices use a fixed seed (11111, AUSTAL's own), so the same input
+  gives the same file. Both writers log the hours changed and warn below
+  90 % valid hours (TA Luft).
+- Plugin meteo: an empty wind direction is NaN (no data) instead of 0.0
+  (written as north), and an empty wind speed is no longer taken for a calm
+  by the AUSTAL writer, as in the standalone loader; the two writers give
+  the same `series.dmna` for the same meteo.
+
+Results change for AUSTAL runs whose meteorology has calms, speeds below
+0.75 m/s, variable or missing directions, or gaps, and for every run in the
+hours added to complete a day (now invalid). A study whose meteo file does not
+cover its period now gets invalid hours there instead of the nearest row's
+weather.
+
 ### Changed
 
 - GSE application, default data (`gse_application/model/database/`, see its
@@ -167,6 +203,12 @@ ISO 8601.
   Guidebook, ICAO Doc 9889's worked examples 2.17 and 2.20, fuel and CO2 by
   hand and the documented fuel check, sulphur parameter, sensitivity table,
   `apply_gate_profiles`).
+- New: `test_austal_series_meteo` (each rule with AUSTAL's expected values,
+  e.g. 200, calm, calm, 230 gives 200, 210, 220, 230) and
+  `test_series_wind_parity` (plugin and standalone write the same wind).
+  Writer tests updated. `test_dispersion_dialog_generation`:
+  new `series.dmna` checksums; only the hours without meteorology change
+  (now invalid).
 
 ## [5.4.4] - 2026-11-24
 
