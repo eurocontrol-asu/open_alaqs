@@ -129,6 +129,10 @@ ISO 8601.
   shown was always 0 %). The reports of the last hour after hh:00 are kept
   (`--end` is inclusive of the last hour; they were dropped and the hour
   forward-filled).
+- METAR converter: wind reported in metres per second (`MPS`) or km/h (`KMH`) is
+  read and converted (only knots were read: stations in Russia, China and other
+  former Soviet countries had no wind and, with AUSTAL's gap rule, every hour
+  invalid). The spreading within the reporting step uses the unit's step.
 - METAR converter: day and night as Pasquill (1961) defines them (night from one
   hour before sunset to one hour after sunrise, class D in the hour either
   side; `--day-night pasquill`, the default). The script switched between its

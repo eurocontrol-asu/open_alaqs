@@ -407,10 +407,10 @@ Options:
 * **Temperature, humidity, pressure and cloud are forward-filled without
   limit** into hours with no observation (the emission calculation needs
   them). The wind is not: such hours follow AUSTAL's gap rule.
-* **Wind is read in knots only** (`KT`). Stations that report in m/s
-  (`MPS`, e.g. in Russia, China and Mongolia) or km/h (`KMH`) give no wind,
-  so with AUSTAL's gap rule all their hours are written as invalid hours
-  (`ObukhovLength` 0). The coverage report shows it as `wind present: 0`.
+* **Wind units.** Speeds in knots (`KT`), metres per second (`MPS`, e.g. in
+  Russia, China and other former Soviet countries) and km/h (`KMH`) are read
+  and converted; the spreading within the reporting step uses the unit's step
+  (half a knot, 0.5 m/s or 0.5 km/h). Before November 2026 only `KT` was read.
 * **CSVs written before November 2026 should be regenerated** before an
   AUSTAL run. They carried `999` for calm, VRB and missing directions
   (AUSTAL reads an explicit `series.dmna` literally and used 999 as 279
@@ -465,7 +465,7 @@ rules live in `write_alaqs_meteo_csv` and `austal_wind_rows`, not in
 `parse_metar`. Keep the first lines of the in-house `parse_metar` (the
 `report_problem` check); the station and report checks of `filter_reports`
 run before `parse_metar` and are not affected. `python-metar` also reads
-winds in `MPS` and `KMH`, which the in-house parser does not.
+winds in `MPS` and `KMH`, as the in-house parser does since November 2026.
 
 See also:
 

@@ -166,12 +166,19 @@ class MetarObs:
     dewpoint_c: Optional[float]  # celsius
     qnh_hpa: Optional[float]  # sea-level pressure hPa
     oktas: int  # 0-8, max coverage among layers; 0 if none parsed
+    # Reporting step of the speed, in knots: 1 for KT, 1.944 for MPS (1 m/s),
+    # 0.540 for KMH (1 km/h); sets the spreading within the reporting step.
+    wind_step_kt: float = 1.0
 
 
 # ---- Patterns for the individual METAR groups we care about ----
 
 _RE_TIME = re.compile(r"\b(\d{2})(\d{2})(\d{2})Z\b")  # DDHHMM
-_RE_WIND = re.compile(r"\b(VRB|\d{3})(\d{2,3})(?:G\d{2,3})?KT\b")
+# Wind group in knots (KT), metres per second (MPS, e.g. Russia, China) or
+# kilometres per hour (KMH).  Until November 2026 only KT was read, so stations
+# reporting in m/s or km/h had no wind.
+_RE_WIND = re.compile(r"\b(VRB|\d{3})(\d{2,3})(?:G\d{2,3})?(KT|MPS|KMH)\b")
+_KT_PER_UNIT = {"KT": 1.0, "MPS": 1.0 / 0.514444, "KMH": 1.0 / 1.852}
 _RE_TEMP_DEW = re.compile(r"\b(M?\d{2})/(M?\d{2})\b")
 _RE_QNH_Q = re.compile(r"\bQ(\d{4})\b")  # Europe hPa
 _RE_QNH_A = re.compile(r"\bA(\d{4})\b")  # US inHg x100
@@ -363,10 +370,12 @@ def parse_metar(line: str, report_day: dt.date) -> Optional[MetarObs]:
 
     # Wind
     wind_dir = wind_spd = None
+    wind_step_kt = 1.0
     mw = _RE_WIND.search(line)
     if mw:
         dir_str = mw.group(1)
-        wind_spd = float(mw.group(2))
+        wind_step_kt = _KT_PER_UNIT[mw.group(3)]
+        wind_spd = float(mw.group(2)) * wind_step_kt
         if dir_str == "VRB" or wind_spd == 0.0:
             # VRB, and calm (00000KT), carry no usable direction.
             wind_dir = None
@@ -407,6 +416,7 @@ def parse_metar(line: str, report_day: dt.date) -> Optional[MetarObs]:
         dewpoint_c=dew,
         qnh_hpa=qnh_hpa,
         oktas=oktas,
+        wind_step_kt=wind_step_kt,
     )
     return _validate(obs)
 
@@ -818,8 +828,11 @@ def austal_wind_rows(
         # +-0.5 kt, as AUSTAL does (`if (ua > du)`).
         if kind == ASM.DIRECTION:
             ra = (ra + SPREAD_DIRECTION_DEG * (2.0 * rng.random() - 1.0)) % 360.0
-        if ua > half_kt:
-            ua = ua + half_kt * (2.0 * rng.random() - 1.0)
+        # half the reporting step of the hour's speed (half a knot for KT,
+        # 0.5 m/s for MPS)
+        half_step = wind_kt_to_ms(0.5 * r.get("_wind_step_kt", 1.0))
+        if ua > half_step:
+            ua = ua + half_step * (2.0 * rng.random() - 1.0)
         hours.append(
             ASM.Hour(
                 ua=ua,
@@ -928,6 +941,10 @@ def _hourly_average_raw(
                 if o.wind_speed_kt is not None
             ]
             okt = [o.oktas for o in observations]
+            wstep = max(
+                (o.wind_step_kt for o in observations if o.wind_speed_kt is not None),
+                default=1.0,
+            )
             temp_c = sum(temps) / len(temps) if temps else None
             dew_c = sum(dews) / len(dews) if dews else None
             rh = (
@@ -951,6 +968,7 @@ def _hourly_average_raw(
                 "oktas": max(0, min(8, oktas_avg)),
                 "_source": "observed",
                 "_station": observations[0].station,
+                "_wind_step_kt": wstep,
             }
             last_good = record
             yield record
