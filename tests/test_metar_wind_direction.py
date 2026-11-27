@@ -411,3 +411,32 @@ def test_iem_code_end_to_end(tmp_path):
 )
 def test_sniff_uses_the_report_header(line, fmt):
     assert M.sniff_format(line) == fmt
+
+
+def test_wind_in_mps_and_kmh_is_read():
+    o = M.parse_metar(
+        "UUEE 061800Z 27005MPS 9999 BKN030 05/M02 Q1012", dt.date(2023, 8, 6)
+    )
+    assert (
+        abs(M.wind_kt_to_ms(o.wind_speed_kt) - 5.0) < 1e-6 and o.wind_dir_deg == 270.0
+    )
+    assert abs(M.wind_kt_to_ms(o.wind_step_kt) - 1.0) < 1e-6
+    g = M.parse_metar("ZBAA 061800Z 18003G08MPS CAVOK 25/18 Q1005", dt.date(2023, 8, 6))
+    assert abs(M.wind_kt_to_ms(g.wind_speed_kt) - 3.0) < 1e-6
+    k = M.parse_metar("XXXX 061800Z 09018KMH 9999 05/M02 Q1012", dt.date(2023, 8, 6))
+    assert abs(M.wind_kt_to_ms(k.wind_speed_kt) - 5.0) < 1e-4
+    c = M.parse_metar("UUEE 061800Z 00000MPS 9999 05/M02 Q1012", dt.date(2023, 8, 6))
+    assert c.wind_speed_kt == 0.0 and c.wind_dir_deg is None
+    v = M.parse_metar("UUEE 061800Z VRB01MPS 9999 05/M02 Q1012", dt.date(2023, 8, 6))
+    assert v.wind_dir_deg is None and abs(M.wind_kt_to_ms(v.wind_speed_kt) - 1.0) < 1e-6
+    o_kt = M.parse_metar("EHRD 061800Z 27010KT 9999 05/M02 Q1012", dt.date(2023, 8, 6))
+    assert o_kt.wind_speed_kt == 10.0 and o_kt.wind_step_kt == 1.0
+
+
+def test_mps_speed_is_spread_by_half_a_metre_per_second():
+    rows = _rows([(5.0, 240.0)] * 400)
+    for r in rows:
+        r["_wind_step_kt"] = 1.0 / 0.514444
+    spd = [w["ua"] for w in M.austal_wind_rows(rows)]
+    assert max(spd) <= 5.5 + 0.05 and min(spd) >= 4.5 - 0.05
+    assert max(spd) - min(spd) > 0.7  # wider than the half-knot spread
