@@ -72,7 +72,7 @@ script writes exactly that format.
    Pasquill-Gifford stability class A-F using the hourly mean wind speed
    (before the spreading and the minimum speed of step 9), oktas and the
    solar elevation at mid-hour, applies the night-time humidity correction
-   (`--night-rule`, default `sky_eps`), then emits the corresponding
+   (`--night-rule`, default `baseline`, i.e. none), then emits the corresponding
    `ObukhovLength` and `MixingHeight`. Without `--lat/--lon` the script emits a constant
    neutral atmosphere.
 9. Writes the CSV in the plugin's meteo.csv format, with the wind and
@@ -232,17 +232,18 @@ When `--lat` and `--lon` are supplied:
 * **Night-time** uses the cloud-dependent table:
   ≥4 oktas → D or E depending on wind; <4 oktas → F (wind <3 m/s), E (3-5),
   or D (≥5).
-* **Night-time humidity correction** (`--night-rule`, default `sky_eps`).
+* **Night-time humidity correction** (`--night-rule`, default `baseline`:
+  no correction).
   The classical night table over-states stability where a humid sky
   radiates strongly back to the ground. The correction acts only on
   night-time E and F, moves the class towards neutral and never past D:
 
   | rule | action |
   | --- | --- |
-  | `sky_eps` (default) | clear-sky emissivity ε = 1.24·(e/T)^(1/7) (Brutsaert 1975), e in hPa from the dewpoint (Magnus, e = 6.112·exp(17.625·Td/(243.04+Td))), T in K; one class if ε > 0.85, two if ε > 0.92 |
+  | `sky_eps` | clear-sky emissivity ε = 1.24·(e/T)^(1/7) (Brutsaert 1975), e in hPa from the dewpoint (Magnus, e = 6.112·exp(17.625·Td/(243.04+Td))), T in K; one class if ε > 0.85, two if ε > 0.92 |
   | `T20+Td15` | one class if T > 20 °C and Td > 15 °C, two if also Td > 20 °C |
   | `T20` | one class if T > 20 °C (not advised) |
-  | `baseline` | no correction (classical Pasquill-Turner; the behaviour before this option) |
+  | `baseline` (default) | no correction (classical Pasquill-Turner) |
 
   Hours without temperature or dewpoint keep their class. Because of the
   floor at D, the two-class tier only matters for F. The rules were
@@ -250,7 +251,12 @@ When `--lat` and `--lon` are supplied:
   (804 night-time pairs, May to September 2025): `sky_eps` had the highest
   exact agreement (59.3 %, against 58.1 % for `T20+Td15` and 50.2 % for
   `baseline`) and was the only rule first or second in every climate
-  regime. `baseline` remains the stable-biased (conservative) choice.
+  regime. Against measured stability at flux towers near airports (171 pairs
+  where the rule acts, including 142 on humid nights with a dewpoint of 20 °C
+  or more), `sky_eps` moved the class away from the measured stability in
+  most hours (closer in 27 %) and lowered ground-level concentration peaks
+  further below a tower-driven reference (20 of 23 pairs), so `baseline` is
+  the default since November 2026. The tropical case (6 pairs) is open.
 * PG class → Obukhov length (van Ulden & Holtslag 1985, as in OPS):
   A=−10, B=−30, C=−100, D=99999, E=+200, F=+50 m.
 * PG class → mixing height (Nieuwstadt 1981):
@@ -378,7 +384,7 @@ Options:
   November 2026 (see *Stability classification*).
 - `--night-rule {sky_eps,baseline,T20+Td15,T20}` night-time humidity
   correction of the stable classes (see *Stability classification*).
-  Default `sky_eps`; `baseline` gives the classical table.
+  Default `baseline` (the classical table).
 - `--seed <int>` seed of the random numbers of AUSTAL's rules (default
   11111, AUSTAL's own); see
   [AUSTAL's rules for the wind](#austals-rules-for-the-wind).
@@ -420,9 +426,10 @@ Options:
   plugin and the standalone apply AUSTAL's rules to such files too (999 with
   wind is a variable wind, 999 with 0 m/s a calm), but the reporting-step
   spreading and the VRB distinction need the METARs.
-* **The night-time humidity correction was validated in warm climates**
-  (May to September, six stations). At mid-latitude sites the night sky
-  emissivity rarely exceeds 0.85, so `sky_eps` changes few hours there.
+* **The night-time humidity corrections are options, not the default.** They
+  were chosen on warm-climate radiosondes (May to September, six stations);
+  at flux towers they did not improve the class (see *Stability
+  classification*).
 * **Specific humidity is approximated** from RH and saturation vapour
   pressure, not directly measured. This is the standard convention but
   introduces a small bias (~0.1% RH equivalent) versus a direct

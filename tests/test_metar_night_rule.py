@@ -15,8 +15,8 @@ import metar_to_alaqs_meteo as M  # noqa: E402
 NIGHT, DAY = -10.0, 30.0
 
 
-def test_default_is_sky_eps():
-    assert M.DEFAULT_NIGHT_RULE == "sky_eps"
+def test_default_is_baseline():
+    assert M.DEFAULT_NIGHT_RULE == "baseline"
 
 
 def test_emissivity_formula():

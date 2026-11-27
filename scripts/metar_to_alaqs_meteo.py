@@ -79,7 +79,7 @@ Night-time (cloud-dependent):
   * >= 4 oktas: D or E depending on wind
   * < 4 oktas: F (wind < 3), E (3-5), D (5+)
 
-Night-time warm/humid correction (--night-rule, default sky_eps), applied
+Night-time warm/humid correction (--night-rule, default baseline = none), applied
 only to night-time E and F, never past D:
   * sky_eps: clear-sky emissivity eps = 1.24 (e/T)^(1/7) (Brutsaert 1975),
     e in hPa from the dewpoint (Magnus), T in K; one class towards neutral
@@ -622,7 +622,7 @@ PG_TO_MH = {"A": 1500.0, "B": 1000.0, "C": 600.0, "D": 400.0, "E": 200.0, "F": 1
 # 00 UTC radiosondes at six warm-climate stations (804 night pairs, May to
 # September 2025); sky_eps is the recommended default (night-rule report).
 NIGHT_RULES = ("sky_eps", "baseline", "T20+Td15", "T20")
-DEFAULT_NIGHT_RULE = "sky_eps"
+DEFAULT_NIGHT_RULE = "baseline"
 
 
 def clear_sky_emissivity(temp_c: float, dew_c: float) -> float:
@@ -1857,7 +1857,8 @@ def main(argv: Optional[list] = None) -> int:
         choices=NIGHT_RULES,
         default=DEFAULT_NIGHT_RULE,
         help="Night-time correction of the stable classes E/F under warm or "
-        "humid skies (default sky_eps; baseline = classical Pasquill-Turner).",
+        "humid skies (default baseline = classical Pasquill-Turner; the "
+        "corrections are options, see the README).",
     )
     p.add_argument(
         "--day-night",

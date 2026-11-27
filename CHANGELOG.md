@@ -129,6 +129,11 @@ ISO 8601.
   shown was always 0 %). The reports of the last hour after hh:00 are kept
   (`--end` is inclusive of the last hour; they were dropped and the hour
   forward-filled).
+- METAR converter: the night-time humidity correction is an option; the default
+  is now `--night-rule baseline` (the classical Pasquill-Turner night table).
+  Against measured stability at flux towers near airports, `sky_eps` (the
+  previous default) moved the class away from the measurements where it acted,
+  also on humid nights, and lowered ground-level concentration peaks further.
 - METAR converter: wind reported in metres per second (`MPS`) or km/h (`KMH`) is
   read and converted (only knots were read: stations in Russia, China and other
   former Soviet countries had no wind and, with AUSTAL's gap rule, every hour
