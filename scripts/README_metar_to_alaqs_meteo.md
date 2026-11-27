@@ -211,15 +211,25 @@ When `--lat` and `--lon` are supplied:
 * **Solar elevation** is computed analytically from the airport coordinates
   using declination and the equation of time, at the middle of the hour
   (hh:30 UTC), since the row hh:00 averages the reports of hh:00 to hh:59.
-  Night is solar elevation ≤ 0°.
+* **Day and night** (`--day-night`, default `pasquill`) as Pasquill (1961)
+  defines them in the notes to his table: night is the period from one hour
+  before sunset to one hour after sunrise, and class D is used for the hour
+  before and the hour after night, whatever the sky. Sunrise and sunset are
+  the times the sun's upper limb crosses the horizon (−0.833° with refraction).
+  Until November 2026 the script switched at the horizon instead (night = sun
+  at or below 0° at mid-hour); the measured surface layer turns stable in the
+  evening, and stays stable in the morning, until the sun is about 10° up, so
+  the classes were an hour late in the evening and an hour early in the
+  morning (126 flux towers near airports). `--day-night horizon` keeps the old
+  switch, to reproduce earlier files.
 * **Cloud cover** in oktas is the maximum coverage among the METAR sky
   groups (FEW=2, SCT=4, BKN=6, OVC=8, VV=8). Absence of cloud groups is
   treated as 0 oktas (clear).
-* **Daytime** (solar elevation > 0°) uses the Pasquill (1961) insolation
+* **Daytime** uses the Pasquill (1961) insolation
   table: strong (>60°), strong/moderate (35-60°), moderate/slight (15-35°),
   or slight (0-15°, low sun). Heavy cloud (6-7 oktas) downgrades insolation
   one step; total overcast (8 oktas) forces class D.
-* **Night-time** (solar elevation ≤ 0°) uses the cloud-dependent table:
+* **Night-time** uses the cloud-dependent table:
   ≥4 oktas → D or E depending on wind; <4 oktas → F (wind <3 m/s), E (3-5),
   or D (≥5).
 * **Night-time humidity correction** (`--night-rule`, default `sky_eps`).
@@ -363,6 +373,9 @@ Options:
 - `--mixing-height <m>` mixing height. Without `--lat/--lon` it is the
   constant value used for every row (default 914.4 m). With `--lat/--lon`
   it caps the PG-derived value.
+- `--day-night {pasquill,horizon}` when the night table applies: Pasquill's
+  night and transition hours (default) or the switch at the horizon used until
+  November 2026 (see *Stability classification*).
 - `--night-rule {sky_eps,baseline,T20+Td15,T20}` night-time humidity
   correction of the stable classes (see *Stability classification*).
   Default `sky_eps`; `baseline` gives the classical table.
