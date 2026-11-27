@@ -129,6 +129,13 @@ ISO 8601.
   shown was always 0 %). The reports of the last hour after hh:00 are kept
   (`--end` is inclusive of the last hour; they were dropped and the hour
   forward-filled).
+- METAR converter: day and night as Pasquill (1961) defines them (night from one
+  hour before sunset to one hour after sunrise, class D in the hour either
+  side; `--day-night pasquill`, the default). The script switched between its
+  day and night tables at the horizon, an hour late in the evening and an hour
+  early in the morning against measured stability (126 flux towers near
+  airports). `--day-night horizon` keeps the old switch. Classes, Obukhov
+  length and mixing height change in the hours around sunrise and sunset.
 - METAR converter: the station and time of a report come from its header
   (station code followed by the `DDHHMMZ` group), which must start the
   record; a record holding more than one report is not used, and with

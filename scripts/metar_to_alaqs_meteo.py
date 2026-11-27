@@ -506,6 +506,57 @@ def solar_elevation_deg(dt_utc: dt.datetime, lat: float, lon: float) -> float:
     return math.degrees(math.asin(max(-1.0, min(1.0, sin_elev))))
 
 
+# Day and night as Pasquill (1961) defines them in the notes to his table: night
+# is the period from one hour before sunset to one hour after sunrise, and class
+# D is used for the hour before and the hour after night, whatever the sky.
+# Until November 2026 the converter switched between its day and night tables
+# when the sun at mid-hour crossed the horizon: the measured surface layer turns
+# stable in the evening, and stays stable in the morning, until the sun is about
+# 10 degrees up, so the classes were an hour late in the evening and an hour
+# early in the morning (METAR evaluation, 126 tower and airport pairs).  The old
+# switch is kept as --day-night horizon, to reproduce earlier files.
+DAY_NIGHT_MODES = ("pasquill", "horizon")
+DEFAULT_DAY_NIGHT = "pasquill"
+SUN_HORIZON_DEG = -0.833  # sunrise and sunset: upper limb on the horizon, refraction
+PASQUILL_WINDOW_MIN = 60
+_PERIOD_STEP_MIN = 5
+
+
+def pasquill_period(t_mid_utc: dt.datetime, lat: float, lon: float) -> str:
+    """'night', 'transition' or 'day' for the hour whose middle is t_mid_utc.
+
+    night: from PASQUILL_WINDOW_MIN before sunset to PASQUILL_WINDOW_MIN after
+    sunrise; transition: the PASQUILL_WINDOW_MIN before and after that; day:
+    otherwise.  Sunrise and sunset are the crossings of SUN_HORIZON_DEG within
+    3 hours of the mid-hour, found on a 5-minute grid; with no crossing (polar
+    day or night) the sign of the elevation decides.
+    """
+    w = PASQUILL_WINDOW_MIN
+    span = max(180, 2 * w + 60)
+    offs = list(range(-span, span + 1, _PERIOD_STEP_MIN))
+    up = [
+        solar_elevation_deg(t_mid_utc + dt.timedelta(minutes=o), lat, lon)
+        > SUN_HORIZON_DEG
+        for o in offs
+    ]
+    here = up[len(offs) // 2]
+    cross = [i for i in range(len(up) - 1) if up[i] != up[i + 1]]
+    if not cross:
+        return "day" if here else "night"
+    t_cross = [offs[i] + _PERIOD_STEP_MIN / 2.0 for i in cross]
+    k = min(range(len(cross)), key=lambda j: abs(t_cross[j]))
+    rising = (not up[cross[k]]) and up[cross[k] + 1]
+    if not here:
+        return "night"
+    # minutes since sunrise (rising) or until sunset (setting)
+    m = -t_cross[k] if rising else t_cross[k]
+    if m <= w:
+        return "night"
+    if m <= 2 * w:
+        return "transition"
+    return "day"
+
+
 def pasquill_gifford(wind_ms: float, oktas: int, solar_elev: float) -> str:
     """Assign a Pasquill-Gifford class A-F (Pasquill 1961 / Turner 1970)."""
     if solar_elev <= 0:
@@ -715,6 +766,7 @@ def austal_wind_rows(
     night_rule: str = DEFAULT_NIGHT_RULE,
     seed: int = ASM.DEFAULT_SEED,
     station: str = "",
+    day_night: str = DEFAULT_DAY_NIGHT,
 ) -> list:
     """Wind, Obukhov length and mixing height to write, one dict per row
     (keys ua, ra, L, MH, pg, source), by AUSTAL's AKTerm rules:
@@ -743,7 +795,9 @@ def austal_wind_rows(
         stn = (station or "").split(",")[0].strip().upper() or r.get("_station") or ""
         ua_raw = r.get("wind_speed_ms")
         wind_missing = r.get("_wind_missing", False) or ua_raw is None
-        L, MH, pg = _per_row_l_and_mh(r, lat, lon, mixing_height_cap_m, night_rule)
+        L, MH, pg = _per_row_l_and_mh(
+            r, lat, lon, mixing_height_cap_m, night_rule, day_night
+        )
         if pg is None:
             pg = "D"
         if wind_missing:
@@ -946,6 +1000,7 @@ def _per_row_l_and_mh(
     lon: Optional[float],
     mh_cap_m: Optional[float],
     night_rule: str = DEFAULT_NIGHT_RULE,
+    day_night: str = DEFAULT_DAY_NIGHT,
 ) -> "Tuple[float, float, Optional[str]]":
     if lat is None or lon is None or row.get("wind_speed_ms") is None:
         return (
@@ -959,9 +1014,32 @@ def _per_row_l_and_mh(
     # Taking it at hh:00 classifies the hour with the sun of up to an hour
     # before its observations (wrong night/day flag around sunrise/sunset).
     t_mid = row["datetime"] + dt.timedelta(minutes=30)
-    se = solar_elevation_deg(t_mid.replace(tzinfo=dt.timezone.utc), lat, lon)
-    pg = pasquill_gifford(row["wind_speed_ms"], row.get("oktas", 0) or 0, se)
-    pg = apply_night_rule(pg, se, row.get("temp_c"), row.get("dew_c"), night_rule)
+    t_mid_utc = t_mid.replace(tzinfo=dt.timezone.utc)
+    se = solar_elevation_deg(t_mid_utc, lat, lon)
+    if day_night not in DAY_NIGHT_MODES:
+        raise ValueError(
+            f"unknown day/night mode {day_night!r}; choose from {DAY_NIGHT_MODES}"
+        )
+    if day_night == "pasquill":
+        # Pasquill's day and night (pasquill_period): the night table from one
+        # hour before sunset to one hour after sunrise, D in the hour either
+        # side, the day table otherwise (sun kept above 0 for the table).
+        period = pasquill_period(t_mid_utc, lat, lon)
+        if period == "transition":
+            se_cls = None
+        elif period == "night":
+            se_cls = min(se, -0.01)
+        else:
+            se_cls = max(se, 0.01)
+    else:
+        se_cls = se
+    if se_cls is None:
+        pg = "D"
+    else:
+        pg = pasquill_gifford(row["wind_speed_ms"], row.get("oktas", 0) or 0, se_cls)
+        pg = apply_night_rule(
+            pg, se_cls, row.get("temp_c"), row.get("dew_c"), night_rule
+        )
     L = PG_TO_L[pg]
     MH = PG_TO_MH[pg] if mh_cap_m is None else min(PG_TO_MH[pg], mh_cap_m)
     return (L, MH, pg)
@@ -985,6 +1063,7 @@ def write_alaqs_meteo_csv(
     night_rule: str = DEFAULT_NIGHT_RULE,
     seed: int = ASM.DEFAULT_SEED,
     station: str = "",
+    day_night: str = DEFAULT_DAY_NIGHT,
 ) -> int:
     """Write an Open-ALAQS meteo.csv.  Returns the number of rows written.
 
@@ -1000,6 +1079,7 @@ def write_alaqs_meteo_csv(
         night_rule=night_rule,
         seed=seed,
         station=station,
+        day_night=day_night,
     )
     n = 0
     with open(out_path, "w", newline="") as fh:
@@ -1056,6 +1136,7 @@ def _enrich_with_pg(
     lat: Optional[float],
     lon: Optional[float],
     night_rule: str = DEFAULT_NIGHT_RULE,
+    day_night: str = DEFAULT_DAY_NIGHT,
 ) -> None:
     """Add a 'pg' key (PG class A-F or None) to every row in place.
 
@@ -1065,7 +1146,7 @@ def _enrich_with_pg(
     excluded from the stability plot.
     """
     for r in rows:
-        _L, _MH, pg = _per_row_l_and_mh(r, lat, lon, None, night_rule)
+        _L, _MH, pg = _per_row_l_and_mh(r, lat, lon, None, night_rule, day_night)
         r["pg"] = pg
 
 
@@ -1338,6 +1419,7 @@ def _write_plots(
     lon: Optional[float],
     file=sys.stderr,
     night_rule: str = DEFAULT_NIGHT_RULE,
+    day_night: str = DEFAULT_DAY_NIGHT,
 ) -> None:
     """Render the stability and windrose HTML files into plots_dir.
 
@@ -1349,7 +1431,7 @@ def _write_plots(
     label = (icao or "STATION").upper()
 
     if lat is not None and lon is not None:
-        _enrich_with_pg(rows, lat, lon, night_rule)
+        _enrich_with_pg(rows, lat, lon, night_rule, day_night)
         stab_path = os.path.join(plots_dir, f"{label.lower()}_{year}_stability.html")
         with open(stab_path, "w", encoding="utf-8") as f:
             f.write(build_stability_html(rows, label))
@@ -1760,6 +1842,15 @@ def main(argv: Optional[list] = None) -> int:
         "humid skies (default sky_eps; baseline = classical Pasquill-Turner).",
     )
     p.add_argument(
+        "--day-night",
+        choices=DAY_NIGHT_MODES,
+        default=DEFAULT_DAY_NIGHT,
+        help="When the night table applies: pasquill (default; Pasquill 1961: "
+        "night from one hour before sunset to one hour after sunrise, class D "
+        "in the hour either side) or horizon (the switch at the horizon used "
+        "until November 2026, to reproduce earlier files).",
+    )
+    p.add_argument(
         "--start",
         required=True,
         help="Study start, ISO-8601 UTC (e.g. 2025-01-01T00:00).",
@@ -1884,6 +1975,7 @@ def main(argv: Optional[list] = None) -> int:
         night_rule=args.night_rule,
         seed=args.seed,
         station=args.station,
+        day_night=args.day_night,
     )
 
     mode = "PG-classified" if args.lat is not None else "fixed-neutral"
@@ -1899,6 +1991,7 @@ def main(argv: Optional[list] = None) -> int:
             lat=args.lat,
             lon=args.lon,
             night_rule=args.night_rule,
+            day_night=args.day_night,
         )
 
     return 0
