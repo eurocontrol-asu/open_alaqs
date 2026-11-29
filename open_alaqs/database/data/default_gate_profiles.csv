@@ -1,55 +1,59 @@
 oid,gate_type,ac_group,emis_type,time_unit,op_type,time,emis_unit,co,hc,nox,sox,pm10,source
-1,CARGO,JET BUSINESS,GPU,minutes,A,1,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-2,CARGO,JET BUSINESS,GPU,minutes,D,2,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-3,CARGO,JET BUSINESS,GSE,minutes,A,50,grams/hour,24,6,45,0,3,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-4,CARGO,JET BUSINESS,GSE,minutes,D,50,grams/hour,24,6,45,0,3,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-5,CARGO,JET MEDIUM,GPU,minutes,A,17,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-6,CARGO,JET MEDIUM,GPU,minutes,D,17,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-7,CARGO,JET SMALL,GPU,minutes,A,17,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-8,CARGO,JET SMALL,GPU,minutes,D,17,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-9,CARGO,JET SMALL,GSE,minutes,A,36,grams/hour,209,33,226,0,19,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-10,CARGO,JET SMALL,GSE,minutes,D,64,grams/hour,209,33,226,0,19,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-11,PIER,JET BUSINESS,GPU,minutes,A,0,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-12,PIER,JET BUSINESS,GPU,minutes,D,0,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-13,PIER,JET LARGE,GPU,minutes,A,0,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-14,PIER,JET LARGE,GPU,minutes,D,0,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-15,PIER,JET LARGE,GSE,minutes,A,41,grams/hour,1090,179,1206,0,89,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-16,PIER,JET LARGE,GSE,minutes,D,59,grams/hour,1090,179,1206,0,89,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-17,PIER,JET MEDIUM,GPU,minutes,A,0,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-18,PIER,JET MEDIUM,GPU,minutes,D,0,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-19,PIER,JET MEDIUM,GSE,minutes,A,43,grams/hour,1065,174,1172,0,86,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-20,PIER,JET MEDIUM,GSE,minutes,D,57,grams/hour,1065,174,1172,0,86,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-21,PIER,JET REGIONAL,GPU,minutes,A,0,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-22,PIER,JET REGIONAL,GPU,minutes,D,0,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-23,PIER,JET REGIONAL,GSE,minutes,A,40,grams/hour,177,43,307,0,23,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-24,PIER,JET REGIONAL,GSE,minutes,D,60,grams/hour,177,43,307,0,23,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-25,PIER,JET SMALL,GPU,minutes,A,0,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-26,PIER,JET SMALL,GPU,minutes,D,0,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-27,PIER,JET SMALL,GSE,minutes,A,36,grams/hour,295,55,378,0,31,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-28,PIER,JET SMALL,GSE,minutes,D,64,grams/hour,295,55,378,0,31,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-29,PIER,TURBOPROP,GPU,minutes,A,0,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-30,PIER,TURBOPROP,GPU,minutes,D,0,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-31,PIER,TURBOPROP,GSE,minutes,A,33,grams/hour,143,35,247,0,20,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-32,PIER,TURBOPROP,GSE,minutes,D,67,grams/hour,143,35,247,0,20,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-33,REMOTE,JET BUSINESS,GPU,minutes,A,15,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-34,REMOTE,JET BUSINESS,GPU,minutes,D,15,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-35,REMOTE,JET LARGE,GPU,minutes,A,17,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-36,REMOTE,JET LARGE,GPU,minutes,D,17,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-37,REMOTE,JET LARGE,GSE,minutes,A,41,grams/hour,1472,183,1177,0,87,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-38,REMOTE,JET LARGE,GSE,minutes,D,59,grams/hour,1472,183,1177,0,87,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-39,REMOTE,JET MEDIUM,GPU,minutes,A,17,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-40,REMOTE,JET MEDIUM,GPU,minutes,D,17,grams/hour,405,105,745,0,57,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-41,REMOTE,JET MEDIUM,GSE,minutes,A,40,grams/hour,1347,155,976,0,71,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-42,REMOTE,JET MEDIUM,GSE,minutes,D,60,grams/hour,1347,155,976,0,71,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-43,REMOTE,JET REGIONAL,GPU,minutes,A,15,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-44,REMOTE,JET REGIONAL,GPU,minutes,D,15,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-45,REMOTE,JET REGIONAL,GSE,minutes,A,39,grams/hour,96,22,156,0,13,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-46,REMOTE,JET REGIONAL,GSE,minutes,D,61,grams/hour,96,22,156,0,13,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-47,REMOTE,JET SMALL,GPU,minutes,A,17,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-48,REMOTE,JET SMALL,GPU,minutes,D,17,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-49,REMOTE,JET SMALL,GSE,minutes,A,44,grams/hour,326,64,442,0,36,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-50,REMOTE,JET SMALL,GSE,minutes,D,56,grams/hour,326,64,442,0,36,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-51,REMOTE,TURBOPROP,GPU,minutes,A,15,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-52,REMOTE,TURBOPROP,GPU,minutes,D,15,grams/hour,258,52,366,0,34,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-53,REMOTE,TURBOPROP,GSE,minutes,A,47,grams/hour,68,17,121,0,9,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
-54,REMOTE,TURBOPROP,GSE,minutes,D,53,grams/hour,68,17,121,0,9,ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)
+1,CARGO,JET BUSINESS,GPU,minutes,A,33.0,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+2,CARGO,JET BUSINESS,GSE,minutes,A,23.5,grams/hour,47.55803191,7.330010638,26.61085106,0.09772183936,2.679244681,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+3,CARGO,JET BUSINESS,GPU,minutes,D,33.0,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+4,CARGO,JET BUSINESS,GSE,minutes,D,25.0,grams/hour,65.32955,8.67771,30.5142,0.161983529,2.86224,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+5,CARGO,JET LARGE,GPU,minutes,A,27.5,grams/hour,63.9,5.538,17.04,0.213,1.065,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+6,CARGO,JET LARGE,GSE,minutes,A,45.5,grams/hour,61.49989011,9.528714286,40.22263736,0.1302303978,4.119129121,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+7,CARGO,JET LARGE,GPU,minutes,D,27.5,grams/hour,63.9,5.538,17.04,0.213,1.065,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+8,CARGO,JET LARGE,GSE,minutes,D,45.5,grams/hour,86.79384615,11.72085714,46.96769231,0.2144990791,4.540695055,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+9,CARGO,JET MEDIUM,GPU,minutes,A,27.5,grams/hour,63.9,5.538,17.04,0.213,1.065,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+10,CARGO,JET MEDIUM,GSE,minutes,A,45.5,grams/hour,61.49989011,9.528714286,40.22263736,0.1302303978,4.119129121,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+11,CARGO,JET MEDIUM,GPU,minutes,D,27.5,grams/hour,63.9,5.538,17.04,0.213,1.065,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+12,CARGO,JET MEDIUM,GSE,minutes,D,45.5,grams/hour,86.79384615,11.72085714,46.96769231,0.2144990791,4.540695055,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+13,CARGO,JET REGIONAL,GPU,minutes,A,33.0,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+14,CARGO,JET REGIONAL,GSE,minutes,A,23.5,grams/hour,47.55803191,7.330010638,26.61085106,0.09772183936,2.679244681,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+15,CARGO,JET REGIONAL,GPU,minutes,D,33.0,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+16,CARGO,JET REGIONAL,GSE,minutes,D,25.0,grams/hour,78.82955,9.84771,34.1142,0.206508529,3.08724,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+17,CARGO,JET SMALL,GPU,minutes,A,33.0,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+18,CARGO,JET SMALL,GSE,minutes,A,23.5,grams/hour,47.55803191,7.330010638,26.61085106,0.09772183936,2.679244681,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+19,CARGO,JET SMALL,GPU,minutes,D,33.0,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+20,CARGO,JET SMALL,GSE,minutes,D,25.0,grams/hour,78.82955,9.84771,34.1142,0.206508529,3.08724,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+21,CARGO,TURBOPROP,GPU,minutes,A,33.0,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+22,CARGO,TURBOPROP,GSE,minutes,A,23.5,grams/hour,47.55803191,7.330010638,26.61085106,0.09772183936,2.679244681,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+23,CARGO,TURBOPROP,GPU,minutes,D,33.0,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+24,CARGO,TURBOPROP,GSE,minutes,D,25.0,grams/hour,65.32955,8.67771,30.5142,0.161983529,2.86224,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+25,PIER,JET BUSINESS,GSE,minutes,D,9.0,grams/hour,13.5,1.17,3.6,0.0459,0.225,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+26,PIER,JET LARGE,GSE,minutes,A,26.5,grams/hour,146.8261321,23.10084906,154.6634717,0.3103038811,14.78456604,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+27,PIER,JET LARGE,GSE,minutes,D,37.0,grams/hour,185.3403378,23.49422973,132.1541081,0.4916041311,11.9252973,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+28,PIER,JET MEDIUM,GSE,minutes,A,26.5,grams/hour,146.8261321,23.10084906,154.6634717,0.3103038811,14.78456604,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+29,PIER,JET MEDIUM,GSE,minutes,D,37.0,grams/hour,185.3403378,23.49422973,132.1541081,0.4916041311,11.9252973,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+30,PIER,JET REGIONAL,GSE,minutes,A,23.5,grams/hour,85.37345745,15.62803191,123.6837872,0.151934467,11.87046809,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+31,PIER,JET REGIONAL,GSE,minutes,D,23.5,grams/hour,153.4089894,21.3602234,135.9011489,0.3853987223,13.02584043,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+32,PIER,JET SMALL,GSE,minutes,A,23.5,grams/hour,85.37345745,15.62803191,123.6837872,0.151934467,11.87046809,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+33,PIER,JET SMALL,GSE,minutes,D,23.5,grams/hour,153.4089894,21.3602234,135.9011489,0.3853987223,13.02584043,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+34,PIER,TURBOPROP,GSE,minutes,A,11.0,grams/hour,82.0425,15.15059091,116.4765455,0.1452467591,11.79781818,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+35,PIER,TURBOPROP,GSE,minutes,D,11.0,grams/hour,129.7356818,19.284,129.1947273,0.3074035773,12.59270455,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+36,REMOTE,JET BUSINESS,GPU,minutes,A,17.5,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+37,REMOTE,JET BUSINESS,GPU,minutes,D,17.5,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+38,REMOTE,JET BUSINESS,GSE,minutes,D,9.0,grams/hour,13.5,1.17,3.6,0.0459,0.225,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+39,REMOTE,JET LARGE,GPU,minutes,A,27.5,grams/hour,63.9,5.538,17.04,0.213,1.065,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+40,REMOTE,JET LARGE,GSE,minutes,A,26.5,grams/hour,157.4733019,24.4559434,156.5993208,0.3354699189,14.9055566,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+41,REMOTE,JET LARGE,GPU,minutes,D,27.5,grams/hour,63.9,5.538,17.04,0.213,1.065,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+42,REMOTE,JET LARGE,GSE,minutes,D,37.0,grams/hour,138.2362838,19.72152703,118.946,0.327196023,11.09979054,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+43,REMOTE,JET MEDIUM,GPU,minutes,A,27.5,grams/hour,63.9,5.538,17.04,0.213,1.065,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+44,REMOTE,JET MEDIUM,GSE,minutes,A,26.5,grams/hour,153.9242453,24.00424528,155.9540377,0.3270812396,14.86522642,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+45,REMOTE,JET MEDIUM,GPU,minutes,D,27.5,grams/hour,63.9,5.538,17.04,0.213,1.065,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+46,REMOTE,JET MEDIUM,GSE,minutes,D,37.0,grams/hour,135.6943919,19.39801351,118.4838378,0.3211879149,11.07090541,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+47,REMOTE,JET REGIONAL,GPU,minutes,A,17.5,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+48,REMOTE,JET REGIONAL,GSE,minutes,A,23.5,grams/hour,89.37558511,16.13739362,124.4114468,0.1613940415,11.91594681,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+49,REMOTE,JET REGIONAL,GPU,minutes,D,17.5,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+50,REMOTE,JET REGIONAL,GSE,minutes,D,23.5,grams/hour,126.6930319,19.20735106,128.4373191,0.2924646798,12.55935106,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+51,REMOTE,JET SMALL,GPU,minutes,A,17.5,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+52,REMOTE,JET SMALL,GSE,minutes,A,23.5,grams/hour,93.37771277,16.64675532,125.1391064,0.170853616,11.96142553,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+53,REMOTE,JET SMALL,GPU,minutes,D,17.5,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+54,REMOTE,JET SMALL,GSE,minutes,D,23.5,grams/hour,130.6951596,19.71671277,129.1649787,0.3019242543,12.60482979,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+55,REMOTE,TURBOPROP,GPU,minutes,A,17.5,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+56,REMOTE,TURBOPROP,GSE,minutes,A,11.0,grams/hour,82.0425,15.15059091,116.4765455,0.1452467591,11.79781818,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+57,REMOTE,TURBOPROP,GPU,minutes,D,17.5,grams/hour,42.6,3.692,11.36,0.142,0.71,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"
+58,REMOTE,TURBOPROP,GSE,minutes,D,11.0,grams/hour,100.5879545,16.75786364,121.422,0.2083013045,12.10690909,"GSE application defaults: EMEP/EEA Guidebook 2023 factors, ACRP Report 149 operating times, ICAO Doc 9889 equipment"

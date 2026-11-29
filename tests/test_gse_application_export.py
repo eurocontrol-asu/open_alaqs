@@ -478,20 +478,20 @@ def test_other_fuels_match_rows_of_the_same_name():
 
 
 def test_items_given_diesel_factors_are_listed(gse_db, messages):
-    loader = _item(gse_db, "Baggage Belt loader")  # petrol in the 5.4.4 list
-    truck = _item(gse_db, "Catering Truck")
+    petrol = _odd(description="petrol loader", fuel="Petrol")
     assignments = {
-        CODE: [GSEAssignment(True, loader, 10.0), GSEAssignment(True, truck, 10.0)]
+        CODE: [GSEAssignment(True, petrol, 10.0), GSEAssignment(True, _odd(), 10.0)]
     }
-    assert emissions.fuel_blind_items(assignments, gse_db.emission_factors) == [
-        f"{CODE}: Baggage Belt loader (Gasoline)"
+    legacy = [_row()]  # no fuel column, as shipped up to 5.4.4
+    assert emissions.fuel_blind_items(assignments, legacy) == [
+        f"{CODE}: petrol loader (Gasoline)"
     ]
     assert emissions.fuel_blind_items(assignments, [_row(fuel="Diesel")]) == []
     dialog = EmissionsCalculatorDialog(
         db=gse_db,
         assignments=assignments,
         movements_df=pd.DataFrame(),
-        ef_list=gse_db.emission_factors,
+        ef_list=legacy,
         backend="sqlite",
         path="unused",
     )

@@ -157,6 +157,7 @@ nav:
       - Aircraft emissions: documents/methods/AIRCRAFT_EMISSIONS.md
       - Ambient conditions aloft: documents/methods/ATMOSPHERE_ALOFT.md
       - Helicopters: documents/methods/HELICOPTERS.md
+      - Ground support equipment: documents/methods/GROUND_SUPPORT_EQUIPMENT.md
       - Stationary sources and road traffic: documents/methods/STATIONARY_AND_ROAD.md
       - Reference data: documents/methods/REFERENCE_DATA.md
   - Command line:

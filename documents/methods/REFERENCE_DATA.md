@@ -59,7 +59,7 @@ How the PM columns are derived (sulphate and organic vPM, SOx from the fuel sulp
 
 - APU emission factors and operating times: [`default_aircraft_apu_ef`](../../open_alaqs/database/data/default_aircraft_apu_ef.csv) and [`default_apu_times`](../../open_alaqs/database/data/default_apu_times.csv). The APU model of each aircraft is the `apu_id` column of `default_aircraft`.
 - Main engine start (MES) emissions per aircraft group: [`default_aircraft_start_ef`](../../open_alaqs/database/data/default_aircraft_start_ef.csv) (unit `gram/aircraft` in the CSV, applied once per engine started).
-- GSE and GPU emission factors and activity times: [`default_gate_profiles`](../../open_alaqs/database/data/default_gate_profiles.csv). The emission factors are in grams of pollutant per hour, by gate type, aircraft category and operation type.
+- GSE and GPU emission factors and activity times: [`default_gate_profiles`](../../open_alaqs/database/data/default_gate_profiles.csv). The emission factors are in grams of pollutant per hour, by gate type, aircraft category and operation type. How the shipped values are built, their assumptions and how to replace them: [Ground support equipment](GROUND_SUPPORT_EQUIPMENT.md).
 
 How these tables are used, and how the `apu_code` and `gate_emissions_code` fields of the movements switch them on, is described in [Aircraft emissions: APU, GSE and engine start](AIRCRAFT_EMISSIONS.md#apu-gse-and-engine-start).
 

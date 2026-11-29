@@ -107,14 +107,16 @@ def _dialog(db, assignments, path):
 
 
 def _grams_per_operation(dialog, gse_obj, minutes):
-    """CO grams of one item in one operation, from the emission factors."""
+    """CO grams of one item in one operation: power x load x hours x
+    factor x transient adjustment of the factor row."""
+    from model import emissions
+
     power = float(gse_obj.power)
-    ef = next(
-        e
-        for e in dialog.ef_list
-        if e.stage == gse_obj.Stage and dialog.in_power_range(power, e.power_range)
+    ef = emissions.emission_factor_row(
+        dialog.ef_list, gse_obj.Stage, power, gse_obj.fuel
     )
-    return ef.CO_g_per_kWh * power * float(gse_obj.load) * minutes / 60
+    taf = emissions.transient_factors(ef, float(gse_obj.load))["co"]
+    return ef["CO_g_per_kWh"] * taf * power * float(gse_obj.load) * minutes / 60
 
 
 def _plugin_co_grams(path, op_type, source_type):

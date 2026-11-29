@@ -158,6 +158,8 @@ Gate names should be unique: movements refer to gates by name, and with two gate
 
 How the gate, APU and engine start emissions are calculated is described in [APU, GSE and engine start](../methods/AIRCRAFT_EMISSIONS.md#apu-gse-and-engine-start).
 
+The GSE and GPU emissions come from the table `default_gate_profiles`. The table shipped with OpenALAQS describes an illustrative turnaround, not your airport; replace it with the airport's equipment and times with the GSE application, as described in [Ground support equipment](../methods/GROUND_SUPPORT_EQUIPMENT.md#recommendations-for-a-study).
+
 #### Runways
 
 A runway is a line. It defines the vertical plane of approach, landing, take-off and climb-out. Each end of the runway is a runway direction.
