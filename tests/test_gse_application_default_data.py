@@ -341,6 +341,8 @@ def test_sulphur_content_is_a_parameter(tmp_path):
         assert new["NOx_g_per_kWh"] == old["NOx_g_per_kWh"]
     with pytest.raises(SystemExit):
         builder.main(["--sulphur", "-1", "--output", str(out)])
+    with pytest.raises(SystemExit):
+        builder.main(["--sulphur", "inf", "--output", str(out)])
 
 
 def test_documented_sensitivity_table_is_the_builder_output():
@@ -359,33 +361,196 @@ def _profiles(path):
     return rows
 
 
-def test_apply_shipped_profiles_keeps_own_rows(tmp_path):
-    apply = _load(DATA / "apply_gate_profiles.py", "apply_gate_profiles")
+REMOTE_SMALL_GSE_D = (
+    "gate_type = 'REMOTE' AND ac_group = 'JET SMALL' AND emis_type = 'GSE' "
+    "AND op_type = 'D'"
+)
+
+
+def _apply_module():
+    return _load(DATA / "apply_gate_profiles.py", "apply_gate_profiles")
+
+
+def _study(tmp_path, *statements):
     study = tmp_path / "study.alaqs"
     shutil.copy(REPO / "example" / "training" / "training_out.alaqs", study)
     con = sqlite3.connect(study)
-    con.execute(
-        "UPDATE default_gate_profiles SET co = 1, source = 'mine' "
-        "WHERE gate_type = 'REMOTE' AND ac_group = 'JET SMALL' AND emis_type = 'GSE' "
-        "AND op_type = 'D'"
-    )
+    for statement in statements:
+        con.execute(statement)
     con.commit()
     con.close()
+    return study
+
+
+def _oids(path):
+    con = sqlite3.connect(path)
+    rows = dict(
+        con.execute(
+            "SELECT gate_type || '/' || ac_group || '/' || emis_type || '/' || op_type, "
+            "oid FROM default_gate_profiles"
+        ).fetchall()
+    )
+    con.close()
+    return rows
+
+
+def test_apply_shipped_profiles_keeps_own_rows(tmp_path):
+    apply = _apply_module()
+    study = _study(
+        tmp_path,
+        f"UPDATE default_gate_profiles SET co = 1, source = 'mine' WHERE {REMOTE_SMALL_GSE_D}",
+    )
     current = _profiles(study)
+    oids = _oids(study)
 
-    report = apply.apply(study, apply.PROFILE_SETS["legacy"], dry_run=True)
-    assert _profiles(study) == current  # dry run writes nothing
-    assert ("REMOTE", "JET SMALL", "GSE", "D") in report["kept"]
+    changes, backup = apply.apply(study, apply.PROFILE_SETS["legacy"], dry_run=True)
+    assert backup is None and _profiles(study) == current  # dry run writes nothing
+    actions = {k: a for a, k, _, _ in changes}
+    assert actions[("REMOTE", "JET SMALL", "GSE", "D")] == "kept"
+    text = apply.report(changes)
+    assert "REMOTE/JET SMALL/GSE/D: NOx" in text and "kept: source 'mine'" in text
 
-    report = apply.apply(study, apply.PROFILE_SETS["legacy"])
-    assert Path(report["backup"]).is_file()
+    changes, backup = apply.apply(study, apply.PROFILE_SETS["legacy"])
+    assert backup.is_file()
     legacy = _profiles(study)
     mine = [r for r in current if r[7] == "mine"]
     assert len(mine) == 1 and mine[0] in legacy
     legacy_csv = _read(apply.PROFILE_SETS["legacy"])
-    assert len(legacy) == len(legacy_csv)
     assert {r[7] for r in legacy} == {"mine", legacy_csv[0]["source"]}
+    # Replaced rows keep their oid.
+    after = _oids(study)
+    replaced = ["/".join(k) for a, k, _, _ in changes if a == "replaced"]
+    assert replaced and all(after[k] == oids[k] for k in replaced)
 
     # Back to the current set: the same table as before, own row kept.
     apply.apply(study, apply.PROFILE_SETS["default"])
     assert _profiles(study) == current
+
+
+def test_apply_keeps_an_edited_shipped_row(tmp_path):
+    apply = _apply_module()
+    # The reviewer's case: a shipped row edited by hand, source kept.
+    study = _study(
+        tmp_path,
+        f"UPDATE default_gate_profiles SET co = 123456 WHERE {REMOTE_SMALL_GSE_D}",
+    )
+    apply.apply(study, apply.PROFILE_SETS["legacy"])
+    con = sqlite3.connect(study)
+    assert con.execute(
+        "SELECT count(*) FROM default_gate_profiles WHERE co = 123456"
+    ).fetchone() == (1,)
+    con.close()
+    apply.apply(study, apply.PROFILE_SETS["legacy"], replace_modified=True)
+    con = sqlite3.connect(study)
+    assert con.execute(
+        "SELECT count(*) FROM default_gate_profiles WHERE co = 123456"
+    ).fetchone() == (0,)
+    con.close()
+
+
+def test_apply_refuses_duplicate_study_rows(tmp_path):
+    apply = _apply_module()
+    study = _study(
+        tmp_path,
+        "INSERT INTO default_gate_profiles (oid, gate_type, ac_group, emis_type, "
+        "time_unit, op_type, time, emis_unit, co, hc, nox, sox, pm10, source) "
+        "VALUES (9001, 'REMOTE', 'JET SMALL', 'GSE', 'minutes', 'D', 5, 'grams/hour', "
+        "1, 1, 1, 0, 1, 'other')",
+    )
+    before = _profiles(study)
+    with pytest.raises(apply.ProfileError, match="two rows for one category"):
+        apply.apply(study, apply.PROFILE_SETS["default"])
+    assert _profiles(study) == before
+    assert not list(tmp_path.glob("study.alaqs.bak-*"))
+
+
+def _profiles_csv(tmp_path, change):
+    rows = _read(
+        DATA.parents[2]
+        / "open_alaqs"
+        / "database"
+        / "data"
+        / "default_gate_profiles.csv"
+    )
+    rows = change(rows)
+    path = tmp_path / "profiles.csv"
+    with open(path, "w", newline="") as f:
+        fields = list(rows[0]) if rows else ["oid", "gate_type"]
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+def _with(index, **values):
+    def change(rows):
+        rows[index].update(values)
+        return rows
+
+    return change
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        (lambda rows: [], "no profiles"),
+        (_with(0, co="nan"), "co must be a number of 0 or more"),
+        (_with(0, nox="-1"), "nox must be a number of 0 or more"),
+        (_with(0, time="inf"), "time must be a number of 0 or more"),
+        (_with(0, op_type="X"), "op_type must be A or D"),
+        (_with(0, emis_type="APU"), "emis_type must be GSE or GPU"),
+        (_with(0, emis_unit="kg/hour"), "emis_unit must be grams/hour"),
+        (_with(0, ac_group=""), "gate type or aircraft group missing"),
+        (lambda rows: rows + [dict(rows[0])], "same category and class"),
+        (
+            lambda rows: [{k: v for k, v in r.items() if k != "pm10"} for r in rows],
+            "missing columns pm10",
+        ),
+    ],
+)
+def test_apply_refuses_a_bad_profiles_file(tmp_path, change, message):
+    apply = _apply_module()
+    study = _study(tmp_path)
+    before = _profiles(study)
+    with pytest.raises(apply.ProfileError, match=message):
+        apply.apply(study, _profiles_csv(tmp_path, change))
+    assert _profiles(study) == before
+    assert apply.main([str(study), "--profiles", str(tmp_path / "profiles.csv")]) == 1
+
+
+def test_apply_backs_up_a_wal_study_with_its_last_changes(tmp_path):
+    apply = _apply_module()
+    study = _study(tmp_path)
+    con = sqlite3.connect(study)
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA wal_autocheckpoint=0")
+    con.execute(f"UPDATE default_gate_profiles SET co = 777 WHERE {REMOTE_SMALL_GSE_D}")
+    con.commit()  # committed to the -wal file, not to the main file
+    _, backup = apply.apply(study, apply.PROFILE_SETS["legacy"])
+    con.close()
+    copy = sqlite3.connect(backup)
+    assert copy.execute(
+        f"SELECT co FROM default_gate_profiles WHERE {REMOTE_SMALL_GSE_D}"
+    ).fetchone() == (777,)
+    copy.close()
+
+
+def test_apply_waits_for_no_other_writer(tmp_path):
+    apply = _apply_module()
+    study = _study(tmp_path)
+    before = _profiles(study)
+    other = sqlite3.connect(study, isolation_level=None)
+    other.execute("BEGIN IMMEDIATE")  # another program is writing
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        apply.apply(study, apply.PROFILE_SETS["legacy"], timeout=0.1)
+    other.execute("ROLLBACK")
+    other.close()
+    assert _profiles(study) == before
+
+
+def test_backup_names_do_not_collide(tmp_path):
+    apply = _apply_module()
+    study = _study(tmp_path)
+    _, first = apply.apply(study, apply.PROFILE_SETS["legacy"])
+    _, second = apply.apply(study, apply.PROFILE_SETS["default"])
+    assert first != second and first.is_file() and second.is_file()

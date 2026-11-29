@@ -38,7 +38,7 @@ The deterioration factor applies to CO, HC, NOx and PM10, not to SOx, which foll
 
 The application writes, per category and class (GSE, GPU), the longest operating time of the items as `time` and the sum of their grams divided by `time` / 60 as the rate, so that OpenALAQS gets back the grams the application computed. The rate is derived from `time` as stored (2 decimals). Using the longest time keeps the mass per operation exact, but spreads it evenly over that time: it is not an observed schedule of which items run at the same moment, which matters only for the time profile within the hour.
 
-When the application updates a study, it replaces the GSE and GPU rows of every category edited in its Assign GSE window or with at least one assigned item; a class with nothing emitting there (electric equipment, time 0, nothing assigned) gets a zero row, so that an earlier profile does not remain. Assigned items that cannot be calculated (no emission factor for their stage, power and fuel, invalid input, or hybrid fuel, which is not supported) stop the export unless the user confirms; rows exported anyway are marked "incomplete" in their `source`.
+When the application updates a study, it replaces the GSE and GPU rows of every category edited in its Assign GSE window or with at least one assigned item; a class with nothing emitting there (electric equipment, time 0, nothing assigned) gets a zero row, so that an earlier profile does not remain. Assigned items that cannot be calculated (no emission factor for their stage, power and fuel, invalid input, or hybrid fuel, which is not supported) stop the export unless the user confirms; rows exported anyway are marked "incomplete" in their `source`. The application also asks before it replaces a row of the user's own (not identical to a shipped row and not written by the application) or sets a row with emissions to zero. Details: [GSE application: Updating a study](../../gse_application/README.md#updating-a-study).
 
 ## Default gate profiles
 
@@ -75,7 +75,7 @@ PROPELLER (piston aircraft) and helicopters have no rows and get no GSE or GPU e
 
 These comparisons are not a validation. The Zurich values are not independent of the defaults, since the GPU load factors are derived from Zurich's fuel data (item 7 below), and they rest on another fleet, other stands and other times. The Buenos Aires line applies that airport's activity data to the default equipment and factors: a sensitivity exercise, not measured emissions. A validation would need, for one airport, the same scope (stands, equipment counts, fuel, technology and times) and independent fuel records, telematics or emission measurements, with errors reported per class and pollutant.
 
-The wide-body values are below Zurich's; see [Assumptions](#assumptions-and-their-effect), item 3.
+The wide-body values are below Zurich's (about 40 % of its NOx); see [Assumptions](#assumptions-and-their-effect), item 3. The defaults were not adjusted to agree with Zurich or any other airport.
 
 The profiles shipped with 5.4.4 and earlier (54 rows, labelled "ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)"; the data behind them are not in the repository) gave 0.4 to 2.4 kg NOx per turnaround at pier and remote stands, and no GSE or GPU emissions for cargo widebodies.
 
@@ -175,16 +175,16 @@ Grams per turnaround (arrival plus departure, GSE plus GPU) when one assumption 
 | Belt loaders and stairs on gasoline (Pre-Stage I) | 85 | 4156 | 5.7 | 143 | 4580 | 10.7 |
 | GPU replaced by fixed electrical power | 100 | 88 | 9.6 | 143 | 155 | 13.4 |
 
-The engine technology and the fuel of the belt loaders and stairs move the result most; the effect on an inventory depends on the airport's traffic mix and is not shown here.
+The engine technology and the fuel of the belt loaders and stairs move the result most. The gasoline case changes the technology too (gasoline engines from 19 kW were not regulated before Stage V), so it is not a fuel-only comparison; its 21 to 37 times higher CO is a model uncertainty to resolve with the airport's fleet, not a sign that gasoline equipment is absent. The effect on an inventory depends on the airport's traffic mix and is not shown here.
 
 ## Recommendations for a study
 
 1. **Equipment.** Get the equipment lists of the ground handlers and operators: type, engine power, fuel, emission stage (or year of manufacture) and whether electric. Enter them in the GSE tab of the [GSE application](../../gse_application/README.md).
 2. **Stands.** For each gate type, find which stands have fixed 400 Hz power, pre-conditioned air, a hydrant system and a boarding bridge (ICAO Doc 9889 Table 3-A2-3); they decide which equipment is needed.
 3. **Times and counts.** Observe a sample of turnarounds per aircraft size, or ask the handlers, for the operating time and number of units of each item at arrival and at departure. ACRP Report 149 Chapter 4 describes how to collect them and how many observations are needed (its Table 5).
-4. **Assign and export.** In the GSE application, assign the equipment to each category (aircraft group, gate type, arrival or departure) with its time and count, calculate, and update the study's `default_gate_profiles`. Categories you do not edit keep their rows; an edited category with nothing emitting gets zero rows.
+4. **Assign and export.** In the GSE application, assign the equipment to each category (aircraft group, gate type, arrival or departure) with its time and count, calculate, and update the study's `default_gate_profiles`. Categories you do not edit keep their rows; an edited category with nothing emitting gets zero rows. The application lists, before writing, any row of your own it would replace and any emissions it would set to zero.
 5. **Check.** Compare the result per turnaround with the table [above](#result-per-turnaround) and with ICAO's values; a large difference should be explained by the airport's equipment or procedures.
-6. **Existing studies.** A study made with 5.4.4 or earlier keeps its old table, so its results can be reproduced. To take the new defaults while keeping the rows you added or exported: `python gse_application/model/database/apply_gate_profiles.py study.alaqs --dry-run` lists what would change, and without `--dry-run` the script writes a backup and replaces only the rows shipped with OpenALAQS (identified by their `source`). `--profiles legacy` puts back the 5.4.4 set. Profiles exported by an earlier version of the GSE application must be recalculated (see [Upgrading](../user/UPGRADING.md)).
+6. **Existing studies.** A study made with 5.4.4 or earlier keeps its old table, so its results can be reproduced. To take the new defaults while keeping the rows you added or exported: `python gse_application/model/database/apply_gate_profiles.py study.alaqs --dry-run` lists what would change, with NOx and CO per operation before and after, and without `--dry-run` the script writes a backup and replaces only rows that are exactly as shipped with OpenALAQS (compared on their whole content, so a shipped row you edited is kept; `--replace-modified` replaces it too). It stops, with nothing changed, if the study has two rows for one category and class, or if the profiles file is empty or invalid. `--profiles legacy` puts back the 5.4.4 set. Profiles exported by an earlier version of the GSE application must be recalculated (see [Upgrading](../user/UPGRADING.md)).
 
 ## How the data were checked
 

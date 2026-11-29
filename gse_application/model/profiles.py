@@ -13,7 +13,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "open_alaqs" / "database" / "data"
-SHIPPED_FILES = (DATA / "default_gate_profiles.csv",)
+# The current set and the earlier sets kept in data/legacy/.
+SHIPPED_FILES = (DATA / "default_gate_profiles.csv",) + tuple(
+    sorted((DATA / "legacy").glob("default_gate_profiles_*.csv"))
+)
+CLASSES = ("GSE", "GPU")
+OPERATIONS = ("A", "D")
+TIME_UNIT = "minutes"
+EMIS_UNIT = "grams/hour"
 
 APPLICATION_SOURCE = "GSE Application"
 COLUMNS = (
@@ -80,6 +87,44 @@ def shipped_rows(files=None):
 
 def is_shipped(row, index):
     return any(same_content(row, s) for s in index.get(key(row), ()))
+
+
+def validate(rows):
+    """Problems of a set of profile rows, as text (empty if none): every
+    column present, a gate type and aircraft group, class GSE or GPU,
+    operation A or D, units minutes and grams/hour, finite non-negative
+    numbers, and one row per category and class."""
+    problems = []
+    seen = {}
+    for idx, row in enumerate(rows, start=1):
+        missing = [c for c in COLUMNS if c not in row]
+        if missing:
+            problems.append(f"row {idx}: missing columns {', '.join(missing)}")
+            continue
+        k = key(row)
+        label = f"row {idx} ({'/'.join(k)})"
+        if not k[0] or not k[1]:
+            problems.append(f"{label}: gate type or aircraft group missing")
+        if k[2] not in CLASSES:
+            problems.append(f"{label}: emis_type must be GSE or GPU")
+        if k[3] not in OPERATIONS:
+            problems.append(f"{label}: op_type must be A or D")
+        if str(row["time_unit"] or "").strip() != TIME_UNIT:
+            problems.append(f"{label}: time_unit must be {TIME_UNIT}")
+        if str(row["emis_unit"] or "").strip() != EMIS_UNIT:
+            problems.append(f"{label}: emis_unit must be {EMIS_UNIT}")
+        for c in NUMBERS:
+            try:
+                value = float(row[c])
+            except (TypeError, ValueError):
+                value = math.nan
+            if not math.isfinite(value) or value < 0:
+                problems.append(f"{label}: {c} must be a number of 0 or more")
+        if k in seen:
+            problems.append(f"{label}: same category and class as row {seen[k]}")
+        else:
+            seen[k] = idx
+    return problems
 
 
 def is_application(row):

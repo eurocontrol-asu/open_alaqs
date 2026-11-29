@@ -118,6 +118,8 @@ Below are short descriptions for each main tab/section in the application and wh
 3. **Writing.** After the confirmation the application takes the study's write lock and reads the rows again; if they changed in the meantime (another program wrote to the study), it writes nothing and asks you to update again. Rows of the same category and class are replaced whatever their spacing or case (` remote `, `Remote`), duplicates included.
 4. **Afterwards.** Run the emissions inventory again: OpenALAQS reads the table when it calculates.
 
+To put the profiles shipped with OpenALAQS (current or 5.4.4) back into a study, use `model/database/apply_gate_profiles.py`; see [Ground support equipment: Recommendations](../documents/methods/GROUND_SUPPORT_EQUIPMENT.md#recommendations-for-a-study), item 6.
+
 The CSV export writes the same rows to a file; it asks only about items that cannot be calculated.
 
 ## Notes
