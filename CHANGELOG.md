@@ -125,8 +125,10 @@ ISO 8601.
   validated airport emissions. Existing studies keep their table; the 5.4.4
   table is kept as `open_alaqs/database/data/legacy/default_gate_profiles_5.4.4.csv`.
   `gse_application/model/database/apply_gate_profiles.py` puts either set into
-  a study, replacing only the rows shipped with OpenALAQS, with a backup and a
-  dry run.
+  a study: it replaces only rows exactly as shipped (whole content compared,
+  so edited rows are kept), refuses invalid profile files and studies with
+  two rows for one category and class, shows each change in a dry run, and
+  makes a backup with SQLite's backup API inside one locked transaction.
 
 ### Documentation
 

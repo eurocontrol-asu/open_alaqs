@@ -59,8 +59,14 @@ shipped table is the builder's output.
 ## Existing studies
 
 `apply_gate_profiles.py STUDY.alaqs [--profiles default|legacy|FILE]
-[--dry-run]` replaces, in a study, the rows that came with OpenALAQS
-(identified by their `source`) by a shipped set and keeps all other rows.
+[--dry-run] [--replace-modified]` replaces, in a study, the rows that are
+exactly as shipped (whole content equal to a row of the current or a legacy
+set, `model/profiles.py`) by a chosen set and keeps all other rows. It
+validates the profiles file and the study (one row per category and class)
+before changing anything, takes the study's write lock for the whole
+change, backs up with SQLite's backup API (unique name; includes WAL
+content) and keeps the oid of replaced rows. The dry run lists each change
+with NOx and CO per operation before and after.
 The set shipped up to 5.4.4 is kept in
 `open_alaqs/database/data/legacy/default_gate_profiles_5.4.4.csv`, outside
 the folder level that `tools/template_build` reads.

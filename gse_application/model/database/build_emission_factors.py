@@ -42,6 +42,7 @@ and load it in the application's Emission Standards tab.
 
 import argparse
 import csv
+import math
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -249,8 +250,8 @@ def main(argv=None):
         help="file to write (default: the shipped default_emission_factors.csv)",
     )
     args = parser.parse_args(argv)
-    if not args.sulphur >= 0:
-        parser.error("--sulphur must be 0 or more")
+    if not (math.isfinite(args.sulphur) and args.sulphur >= 0):
+        parser.error("--sulphur must be a finite number of 0 or more")
     rows = diesel_rows(args.sulphur) + gasoline_rows(args.sulphur)
     with open(args.output, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS, lineterminator="\n")
