@@ -70,6 +70,11 @@ def _no_message_boxes(monkeypatch):
         monkeypatch.setattr(
             QtWidgets.QMessageBox, kind, staticmethod(lambda *a, **k: ok)
         )
+    # Confirm the export (it sets shipped GPU rows to zero).
+    yes = QtWidgets.QMessageBox.StandardButton.Yes
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox, "question", staticmethod(lambda *a, **k: yes)
+    )
 
 
 @pytest.fixture(scope="module")

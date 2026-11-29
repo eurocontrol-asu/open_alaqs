@@ -29,13 +29,26 @@ POLLUTANT_FACTORS = (
 DETERIORATING = ("co", "hc", "nox", "pm10")
 CLASSES = ("GSE", "GPU")
 
-FUEL_ALIASES = {"petrol": "Gasoline", "gasoline": "Gasoline", "diesel": "Diesel"}
+# Fuel names are compared without case. These have a fixed meaning; any
+# other name (e.g. CNG) is written in capitals and matches factor rows of
+# the same name.
+FUEL_ALIASES = {
+    "petrol": "Gasoline",
+    "gasoline": "Gasoline",
+    "diesel": "Diesel",
+    "electric": "Electric",
+    "hybrid": "Hybrid",
+}
 # Fuels with no exhaust at the gate.
 NO_EXHAUST = ("Electric",)
+# Fuels that cannot have an emission factor row.
+NO_FACTOR_FUELS = ("Electric", "Hybrid")
 
 # Decimals of the time written to default_gate_profiles; the rate is
 # derived from the time as written.
 TIME_DECIMALS = 2
+# Shortest positive operating time accepted (minutes).
+MIN_TIME = 10**-TIME_DECIMALS
 
 _RANGE_RE = re.compile(
     r"^\s*(?:(?P<lo>\d+(?:\.\d+)?)\s*(?P<lo_op><=|<)\s*)?P"
@@ -53,9 +66,10 @@ def _number(value):
 
 
 def normalise_fuel(fuel):
-    """'Diesel', 'Gasoline' (also for 'Petrol'), or the text as given."""
+    """'Diesel', 'Gasoline' (also 'Petrol'), 'Electric', 'Hybrid' in any
+    case; any other name in capitals; '' for none."""
     text = str(fuel or "").strip()
-    return FUEL_ALIASES.get(text.lower(), text)
+    return FUEL_ALIASES.get(text.lower(), text.upper())
 
 
 def parse_power_range(power_range):
@@ -137,13 +151,24 @@ def _overlap(a, b):
     return lo < hi or (lo == hi and lo_incl and hi_incl)
 
 
+def _empty(bounds):
+    """Whether a parsed power range contains no power (e.g. 100 <= P < 10)."""
+    lo, lo_incl, hi, hi_incl = bounds
+    if lo is None or hi is None:
+        return False
+    return lo > hi or (lo == hi and not (lo_incl and hi_incl))
+
+
 def validate_factor_table(ef_list):
     """Problems of an emission factor table, as text (empty if none).
 
-    Every row needs a readable power range and a finite, non-negative
-    value for each pollutant; two rows of the same stage and fuel must not
-    cover the same power.
+    Every row needs a stage, a fuel that can burn (not Electric or Hybrid)
+    if it has one, a readable, non-empty power range and a finite,
+    non-negative value for each pollutant; two rows of the same stage and
+    fuel must not cover the same power. An empty table is a problem.
     """
+    if not ef_list:
+        return ["the emission factor table is empty"]
     problems = []
     parsed = []
     fuel_column = _has_fuel_column(ef_list)
@@ -154,9 +179,16 @@ def validate_factor_table(ef_list):
             f"row {idx} ({ef.get('stage')}, {row_fuel or 'any fuel'}, "
             f"{ef.get('power_range')})"
         )
+        if not str(ef.get("stage") or "").strip():
+            problems.append(f"{label}: no stage")
+        if row_fuel in NO_FACTOR_FUELS:
+            problems.append(f"{label}: fuel {row_fuel} cannot have a factor")
         bounds = parse_power_range(ef.get("power_range"))
         if bounds is None:
             problems.append(f"{label}: power range not readable")
+        elif _empty(bounds):
+            problems.append(f"{label}: power range contains no power")
+            bounds = None
         for _, field in POLLUTANT_FACTORS:
             value = _number(ef.get(field))
             if value is None or value < 0:
@@ -197,8 +229,8 @@ def assignment_problem(item, minutes, count, deterioration):
         return "load factor must be between 0 and 1"
     if minutes is None or minutes < 0:
         return "time must be a number of 0 minutes or more"
-    if 0 < minutes and round(minutes, TIME_DECIMALS) == 0:
-        return f"time below {10**-TIME_DECIMALS} min cannot be stored"
+    if 0 < minutes < MIN_TIME:
+        return f"time below {MIN_TIME:g} min cannot be stored"
     if count is None or count < 1 or count != int(count):
         return "count must be a whole number of 1 or more"
     if deterioration is None or deterioration < 1:
@@ -233,7 +265,15 @@ def calculate(assignments, ef_list):
     assigned items that could not be calculated, each as
     'category: item: reason'. Items of an electric fuel, with power or
     load factor 0, or with time 0 emit nothing and are not problems.
+
+    Raises ValueError if the factor table has problems
+    (`validate_factor_table`).
     """
+    table_problems = validate_factor_table(ef_list)
+    if table_problems:
+        raise ValueError(
+            "The emission factor table cannot be used:\n" + "\n".join(table_problems)
+        )
     rows = {}
     problems = []
     for movement_code, gse_list in assignments.items():
@@ -245,6 +285,9 @@ def calculate(assignments, ef_list):
                 continue
             gse_obj = getattr(assign, "gse_obj", None)
             if gse_obj is None:
+                problems.append(
+                    f"{movement_code}: assigned item without equipment data"
+                )
                 continue
             item = equipment_properties(gse_obj)
             minutes = _assignment_value(assign, "time", 0)
@@ -280,6 +323,9 @@ def calculate(assignments, ef_list):
             grams = grams_per_operation(
                 item, ef_row, minutes, int(count), deterioration
             )
+            if not all(math.isfinite(v) for v in grams.values()):
+                problems.append(f"{label}: emissions too large to compute")
+                continue
             emis_type = "GPU" if item["type"] == "GPU" else "GSE"
             key = (gate_type, ac_group, op_type, emis_type)
             row = rows.setdefault(
@@ -297,6 +343,24 @@ def calculate(assignments, ef_list):
             for name in grams:
                 row[name] += grams[name]
     return [rows[key] for key in sorted(rows)], problems
+
+
+def fuel_blind_items(assignments, ef_list):
+    """Assigned non-diesel combustion items that get diesel factors because
+    the table has no fuel column (as shipped up to 5.4.4), as
+    'category: item (fuel)'."""
+    if _has_fuel_column(ef_list):
+        return []
+    out = []
+    for movement_code, gse_list in assignments.items():
+        for assign in gse_list or ():
+            gse_obj = getattr(assign, "gse_obj", None)
+            if not getattr(assign, "assigned", False) or gse_obj is None:
+                continue
+            item = equipment_properties(gse_obj)
+            if item["fuel"] not in ("Diesel",) + NO_FACTOR_FUELS:
+                out.append(f"{movement_code}: {item['description']} ({item['fuel']})")
+    return out
 
 
 def categories(codes):

@@ -1,3 +1,4 @@
+import copy
 import os
 import sqlite3
 import sys
@@ -167,10 +168,13 @@ class MainController(QMainWindow):
         self.db_source = db_source
         db_folder = os.path.dirname(self.db_source)
         try:
-            self.icao_to_group = self.load_ac_mapping(db_folder)
+            self.fallback_groups = self.load_ac_mapping(db_folder)
         except Exception as e:
             QMessageBox.warning(self, "Aircraft Mapping Error", str(e))
-            self.icao_to_group = {}
+            self.fallback_groups = {}
+        # The application's mapping; a study's own groups are added to a
+        # copy when it is opened.
+        self.icao_to_group = dict(self.fallback_groups)
 
         self.backend = backend
         self.db = None
@@ -338,6 +342,9 @@ class MainController(QMainWindow):
                     + ", ".join(sorted(missing_gates)),
                 )
 
+        self._show_movements()
+
+    def _show_movements(self):
         model = PandasModel(self.movements_df)
         self.movementTableView.setModel(model)
         self.movementTableView.horizontalHeader().setStyleSheet(header_stylesheet)
@@ -407,19 +414,52 @@ class MainController(QMainWindow):
         if not file_or_folder:
             return
         if file_or_folder.lower().endswith((".alaqs", ".db")):
-            self.db_source = file_or_folder
-            self.backend = "sqlite"
-            self.sqlite_db_path = file_or_folder  # Save the path to the SQLite database
+            backend = "sqlite"
         elif file_or_folder.lower().endswith(".csv"):
-            self.db_source = file_or_folder
-            self.backend = "csv"
-            self.sqlite_db_path = None  # Clear if not using SQLite
+            backend = "csv"
         else:
             QMessageBox.critical(
                 self, "Error", "No .alaqs/.db database file or movements.csv found."
             )
             return
+        self.open_study(file_or_folder, backend)
+
+    def open_study(self, path, backend):
+        """Load the movements of another study. On success the assignments,
+        the edited categories and the aircraft groups of the previous study
+        are dropped (they would be exported to the wrong study); if no
+        movements can be loaded, the previous study stays open as it was."""
+        previous = (
+            self.db_source,
+            self.backend,
+            getattr(self, "sqlite_db_path", None),
+            self.icao_to_group,
+            self.movements_df,
+        )
+        self.db_source = path
+        self.backend = backend
+        self.sqlite_db_path = path if backend == "sqlite" else None
+        self.icao_to_group = dict(self.fallback_groups)
         self.load_movements_tab()
+        if self.movements_df is None or self.movements_df.empty:
+            (
+                self.db_source,
+                self.backend,
+                self.sqlite_db_path,
+                self.icao_to_group,
+                self.movements_df,
+            ) = previous
+            self._show_movements()
+            QMessageBox.warning(
+                self,
+                "Study not opened",
+                f"No movements could be loaded from {os.path.basename(path)}; "
+                "the previous study stays open with its assignments.",
+            )
+            return False
+        self.movement_assignments = []
+        self.touched_codes = set()
+        return True
 
     def on_tab_changed(self, idx):
         tab_text = self.tabWidget.tabText(idx)
@@ -458,9 +498,8 @@ class MainController(QMainWindow):
             msgbox.exec()
 
             if msgbox.clickedButton() == reset_button:
-                self.movement_assignments = None
+                # Applied only when the editor is accepted.
                 reset_assignments = True
-                self.touched_codes = set()
             elif msgbox.clickedButton() == modify_button:
                 reset_assignments = False
             elif msgbox.clickedButton() == cancel_button:
@@ -471,8 +510,12 @@ class MainController(QMainWindow):
             movements_df=self.movements_df,
             icao_to_group=self.icao_to_group,
             parent=self,
+            # The editor works on copies, so that Cancel leaves the
+            # assignments as they were.
             existing_assignments=(
-                None if reset_assignments else self.movement_assignments
+                None
+                if reset_assignments
+                else copy_assignments(self.movement_assignments)
             ),
             gse_list=getattr(self.db, "gse", None),
             reset_mode="reset" if reset_assignments else "modify",  # Add this parameter
@@ -480,6 +523,9 @@ class MainController(QMainWindow):
 
         if dlg.exec():
             new_assignments = dlg.get_assignments()
+            if reset_assignments:
+                self.movement_assignments = None
+                self.touched_codes = set()
             self.touched_codes |= dlg.touched_codes
 
             if not reset_assignments and self.movement_assignments:
@@ -601,6 +647,14 @@ class MainController(QMainWindow):
             QMessageBox.critical(
                 self, "Save Failed", f"Failed to save GSE changes: {e}"
             )
+
+
+def copy_assignments(assignments):
+    """Copies of the assignment lists and objects (the equipment shared)."""
+    return {
+        code: [copy.copy(a) for a in assigns]
+        for code, assigns in (assignments or {}).items()
+    }
 
 
 def merge_assignment_dicts(old, new):

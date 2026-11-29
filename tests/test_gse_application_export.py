@@ -7,7 +7,11 @@
 - Categories the user did not touch keep their profiles.
 - Assigned items that cannot be calculated (no emission factor, invalid
   input, hybrid) stop the export unless the user confirms; the rows of
-  the affected categories are then marked as incomplete.
+  the affected categories are then marked as incomplete. Replacing a row
+  of the user's own, or setting emissions to zero, also needs a
+  confirmation (default No).
+- Opening another study drops the assignments of the previous one; a
+  failed or cancelled open, and a cancelled editor, change nothing.
 - The stored rate is derived from the stored (rounded) time.
 - Non-finite or out-of-range inputs and inconsistent factor tables are
   rejected; the deterioration factor does not apply to SOx.
@@ -69,10 +73,13 @@ def _fresh_singletons():
 
 @pytest.fixture(autouse=True)
 def messages(monkeypatch):
-    """Records the message boxes; `question` answers `messages.answer`."""
+    """Records the message boxes; `question` answers `messages.answer`
+    (Yes unless a test sets No) and records its default button."""
 
     class Log(list):
-        answer = No
+        answer = Yes
+        defaults = []
+        texts = []
 
     log = Log()
     ok = QtWidgets.QMessageBox.StandardButton.Ok
@@ -82,11 +89,14 @@ def messages(monkeypatch):
             kind,
             staticmethod(lambda *a, _k=kind, **k: log.append(_k) or ok),
         )
-    monkeypatch.setattr(
-        QtWidgets.QMessageBox,
-        "question",
-        staticmethod(lambda *a, **k: log.append("question") or log.answer),
-    )
+
+    def question(parent, title, text, buttons=None, default=None):
+        log.append("question")
+        log.defaults.append(default)
+        log.texts.append(text)
+        return log.answer
+
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", staticmethod(question))
     return log
 
 
@@ -196,11 +206,77 @@ def test_time_zero_zeroes_the_category(gse_db, study):
     assert _plugin_co_grams(study, "D", "gse") == 0
 
 
-def test_exporting_gse_only_replaces_the_shipped_gpu_row(gse_db, study):
+def test_exporting_gse_only_replaces_the_shipped_gpu_row(gse_db, study, messages):
     assert _plugin_co_grams(study, "D", "gpu") > 0  # shipped profile
     truck = _item(gse_db, "Catering Truck")
     _export(gse_db, {CODE: [GSEAssignment(True, truck, 30.0)]}, study)
     assert _plugin_co_grams(study, "D", "gpu") == 0
+    # Setting the shipped GPU row to zero was confirmed.
+    assert messages == ["question", "information"]
+    assert "JET SMALL/REMOTE/D GPU: emissions set to zero" in messages.texts[0]
+
+
+def test_setting_emissions_to_zero_needs_a_confirmation(gse_db, study, messages):
+    messages.answer = No
+    before = _profiles(study)
+    truck = _item(gse_db, "Catering Truck")
+    dialog = _export(gse_db, {CODE: [GSEAssignment(True, truck, 30.0)]}, study)
+    assert messages.defaults == [No]
+    assert not dialog.export_completed
+    assert _profiles(study) == before
+
+
+def _set_row(
+    path,
+    values,
+    where="gate_type = 'REMOTE' AND ac_group = 'JET SMALL' "
+    "AND emis_type = 'GSE' AND op_type = 'D'",
+):
+    con = sqlite3.connect(path)
+    sets = ", ".join(f"{k} = ?" for k in values)
+    con.execute(
+        f"UPDATE default_gate_profiles SET {sets} WHERE {where}", tuple(values.values())
+    )
+    con.commit()
+    con.close()
+
+
+def test_replacing_a_row_of_the_user_needs_a_confirmation(gse_db, study, messages):
+    _set_row(study, {"source": "measured at our airport"})
+    messages.answer = No
+    before = _profiles(study)
+    truck = _item(gse_db, "Catering Truck")
+    gpu = _item(gse_db, "400 Hz Ground Power Unit")
+    assignments = {
+        CODE: [GSEAssignment(True, truck, 30.0), GSEAssignment(True, gpu, 20.0)]
+    }
+    _export(gse_db, assignments, study)
+    assert _profiles(study) == before
+    assert "your row (source 'measured at our airport') replaced" in messages.texts[0]
+    # The shipped GPU row, replaced by a non-zero one, needs no confirmation.
+    assert "D GPU:" not in messages.texts[0]
+
+
+def test_edited_shipped_row_counts_as_the_users(gse_db, study, messages):
+    _set_row(study, {"co": 123456})  # shipped source text kept
+    truck = _item(gse_db, "Catering Truck")
+    gpu = _item(gse_db, "400 Hz Ground Power Unit")
+    assignments = {
+        CODE: [GSEAssignment(True, truck, 30.0), GSEAssignment(True, gpu, 20.0)]
+    }
+    _export(gse_db, assignments, study)
+    assert "JET SMALL/REMOTE/D GSE: your row" in messages.texts[0]
+
+
+def test_replacing_shipped_and_application_rows_asks_nothing(gse_db, study, messages):
+    truck = _item(gse_db, "Catering Truck")
+    gpu = _item(gse_db, "400 Hz Ground Power Unit")
+    assignments = {
+        CODE: [GSEAssignment(True, truck, 30.0), GSEAssignment(True, gpu, 20.0)]
+    }
+    _export(gse_db, assignments, study)  # replaces shipped rows
+    _export(gse_db, assignments, study)  # replaces its own rows
+    assert "question" not in messages
 
 
 def test_untouched_categories_keep_their_profiles(gse_db, study):
@@ -225,8 +301,9 @@ def test_repeated_export_gives_the_same_table(gse_db, study, messages):
         CODE: [GSEAssignment(True, loader, 12.3), GSEAssignment(True, gpu, 20.0)],
         "JET SMALL/REMOTE/A": [GSEAssignment(True, loader, 7.0, count=2)],
     }
-    _export(gse_db, assignments, study)
+    _export(gse_db, assignments, study)  # zeroes the shipped arrival GPU row
     first = _profiles(study)
+    messages.clear()
     _export(gse_db, assignments, study)
     assert _profiles(study) == first
     assert "question" not in messages
@@ -245,7 +322,7 @@ def test_repeated_export_gives_the_same_table(gse_db, study, messages):
 
 def _mixed(gse_db):
     truck = _item(gse_db, "Catering Truck")
-    no_factor = _odd(description="too big", power=900.0)  # tables end at 560 kW
+    no_factor = _odd(description="unknown stage", Stage="Stage VI")
     return {
         CODE: [GSEAssignment(True, truck, 30.0), GSEAssignment(True, no_factor, 10.0)],
         "JET SMALL/REMOTE/A": [GSEAssignment(True, truck, 20.0)],
@@ -253,9 +330,10 @@ def _mixed(gse_db):
 
 
 def test_items_left_out_stop_the_export_by_default(gse_db, study, messages):
+    messages.answer = No
     before = _profiles(study)
     dialog = _export(gse_db, _mixed(gse_db), study)
-    assert "question" in messages
+    assert messages.defaults == [No]
     assert not dialog.export_completed
     assert _profiles(study) == before
 
@@ -275,8 +353,9 @@ def test_confirmed_incomplete_export_is_marked(gse_db, study, messages):
 
 
 def test_missing_gpu_factor_stops_the_export(gse_db, study, messages):
+    messages.answer = No
     before = _profiles(study)
-    gpu = _odd(type="GPU", description="GPU", Stage="Stage V")
+    gpu = _odd(type="GPU", description="GPU", Stage="Stage VI")
     truck = _item(gse_db, "Catering Truck")
     dialog = _export(
         gse_db,
@@ -284,7 +363,7 @@ def test_missing_gpu_factor_stops_the_export(gse_db, study, messages):
         study,
     )
     assert dialog.missing_factors == [
-        f"{CODE}: GPU: no emission factor for Diesel, Stage V, 50 kW"
+        f"{CODE}: GPU: no emission factor for Diesel, Stage VI, 50 kW"
     ]
     assert _profiles(study) == before
 
@@ -304,6 +383,7 @@ def test_csv_export_has_the_same_guard(gse_db, study, messages, monkeypatch, tmp
         backend="sqlite",
         path=str(study),
     )
+    messages.answer = No
     dialog.fill_output_table()
     dialog.export_emissions_table_csv()
     assert not out.exists()
@@ -343,11 +423,80 @@ def test_rate_comes_from_the_stored_time(minutes):
         assert out[name] * out["time"] / 60 == pytest.approx(value, rel=1e-12)
 
 
-def test_time_that_cannot_be_stored_is_rejected():
-    a = GSEAssignment(True, _odd(), 0.004)
+@pytest.mark.parametrize("minutes", [0.004, 0.006, 0.0099])
+def test_time_below_the_stored_resolution_is_rejected(minutes):
+    a = GSEAssignment(True, _odd(), minutes)
     rows, problems = emissions.calculate({CODE: [a]}, [_row()])
     assert rows == []
     assert problems == [f"{CODE}: odd: time below 0.01 min cannot be stored"]
+
+
+def test_shortest_time_accepted():
+    a = GSEAssignment(True, _odd(), 0.01)
+    rows, problems = emissions.calculate({CODE: [a]}, [_row()])
+    assert problems == [] and rows[0]["time"] == 0.01
+
+
+def test_assigned_item_without_equipment_is_reported():
+    a = GSEAssignment(True, None, 10.0)
+    rows, problems = emissions.calculate({CODE: [a]}, [_row()])
+    assert problems == [f"{CODE}: assigned item without equipment data"]
+
+
+def test_results_that_overflow_are_reported():
+    a = GSEAssignment(True, _odd(power=1e306, load=1.0), 999.0, count=99)
+    rows, problems = emissions.calculate({CODE: [a]}, [_row(power_range="0 <= P")])
+    assert rows == []
+    assert problems == [f"{CODE}: odd: emissions too large to compute"]
+
+
+def test_calculate_refuses_an_invalid_factor_table():
+    with pytest.raises(ValueError, match="cannot be used"):
+        emissions.calculate({CODE: [GSEAssignment(True, _odd(), 10.0)]}, [])
+    with pytest.raises(ValueError, match="contains no power"):
+        emissions.calculate({}, [_row(power_range="100 <= P < 10")])
+
+
+@pytest.mark.parametrize(
+    "text, fuel",
+    [
+        ("DIESEL", "Diesel"),
+        ("petrol", "Gasoline"),
+        (" Electric ", "Electric"),
+        ("hybrid", "Hybrid"),
+        ("cng", "CNG"),
+        ("", ""),
+    ],
+)
+def test_fuel_names(text, fuel):
+    assert emissions.normalise_fuel(text) == fuel
+
+
+def test_other_fuels_match_rows_of_the_same_name():
+    table = [_row(fuel="Diesel"), _row(fuel="cng")]
+    assert emissions.emission_factor_row(table, "Stage I", 33, "CNG")["fuel"] == "cng"
+
+
+def test_items_given_diesel_factors_are_listed(gse_db, messages):
+    loader = _item(gse_db, "Baggage Belt loader")  # petrol in the 5.4.4 list
+    truck = _item(gse_db, "Catering Truck")
+    assignments = {
+        CODE: [GSEAssignment(True, loader, 10.0), GSEAssignment(True, truck, 10.0)]
+    }
+    assert emissions.fuel_blind_items(assignments, gse_db.emission_factors) == [
+        f"{CODE}: Baggage Belt loader (Gasoline)"
+    ]
+    assert emissions.fuel_blind_items(assignments, [_row(fuel="Diesel")]) == []
+    dialog = EmissionsCalculatorDialog(
+        db=gse_db,
+        assignments=assignments,
+        movements_df=pd.DataFrame(),
+        ef_list=gse_db.emission_factors,
+        backend="sqlite",
+        path="unused",
+    )
+    dialog.fill_output_table()
+    assert "warning" in messages
 
 
 def _row(**kw):
@@ -441,6 +590,12 @@ def test_shipped_factor_table_is_valid(gse_db):
         # Same range, different fuels: no overlap.
         ([_row(fuel="Diesel"), _row(fuel="Gasoline")], None),
         ([_row(fuel="Diesel"), _row(fuel="")], "overlaps"),
+        ([_row(power_range="100 <= P < 10")], "contains no power"),
+        ([_row(power_range="75 < P < 75")], "contains no power"),
+        ([_row(power_range="75 <= P <= 75")], None),
+        ([_row(stage="")], "no stage"),
+        ([_row(fuel="Electric")], "cannot have a factor"),
+        ([], "empty"),
     ],
 )
 def test_factor_table_validation(rows, problem):
@@ -487,3 +642,119 @@ def test_editor_records_the_edited_categories(gse_db):
     count_spin = editor.table.cellWidget(0, 2 + len(editor.gse_columns))
     assert count_spin.minimum() == 1
     editor.deleteLater()
+
+
+def test_editor_cancel_and_reset_keep_the_assignments(gse_db, monkeypatch):
+    import gse
+
+    controller = gse.MainController(str(DATA / "default_gse.csv"), "csv")
+    controller.movements_df = pd.DataFrame(
+        {
+            "aircraft": ["A320"],
+            "ac_group": ["JET SMALL"],
+            "gate_type": ["REMOTE"],
+            "departure_arrival": ["D"],
+        }
+    )
+    truck = _item(gse_db, "Catering Truck")
+    controller.movement_assignments = {CODE: [GSEAssignment(True, truck, 30.0)]}
+    controller.touched_codes = {CODE}
+    keep = controller.movement_assignments[CODE][0]
+
+    class Box:
+        """QMessageBox stand-in that clicks the button named `choice`."""
+
+        choice = "Modify"
+
+        def __init__(self, *a):
+            self.buttons = {}
+
+        def setWindowTitle(self, *a):
+            pass
+
+        setText = setDefaultButton = setWindowTitle
+
+        def addButton(self, label, role):
+            self.buttons[label] = object()
+            return self.buttons[label]
+
+        def exec(self):
+            pass
+
+        def clickedButton(self):
+            return self.buttons[Box.choice]
+
+    Box.ButtonRole = QtWidgets.QMessageBox.ButtonRole
+    monkeypatch.setattr(gse, "QMessageBox", Box)
+
+    def cancel(editor):
+        editor.toggle_assigned(0, False)  # an edit, then Cancel
+        return 0
+
+    monkeypatch.setattr(MovementEditor, "exec", cancel)
+    for choice in ("Modify", "Reset"):
+        Box.choice = choice
+        controller.open_movement_editor()
+        assert controller.movement_assignments[CODE][0] is keep
+        assert keep.assigned is True
+        assert controller.touched_codes == {CODE}
+    controller.deleteLater()
+
+
+def _study_with(tmp_path, name, icao, group):
+    path = tmp_path / name
+    shutil.copy(TRAINING_OUT, path)
+    con = sqlite3.connect(path)
+    con.execute(
+        "INSERT INTO default_aircraft (oid, icao, ac_group) VALUES (99999, ?, ?)",
+        (icao, group),
+    )
+    con.commit()
+    con.close()
+    return path
+
+
+def test_opening_another_study_drops_the_previous_state(gse_db, tmp_path):
+    import gse
+
+    a = _study_with(tmp_path, "a.alaqs", "ZZZA", "JET SMALL")
+    b = _study_with(tmp_path, "b.alaqs", "ZZZB", "JET LARGE")
+    controller = gse.MainController(str(DATA / "default_gse.csv"), "csv")
+    assert controller.open_study(str(a), "sqlite")
+    assert controller.icao_to_group["ZZZA"] == "JET SMALL"
+    truck = _item(gse_db, "Catering Truck")
+    controller.movement_assignments = {CODE: [GSEAssignment(True, truck, 30.0)]}
+    controller.touched_codes = {CODE}
+
+    assert controller.open_study(str(b), "sqlite")
+    assert controller.movement_assignments == [] and controller.touched_codes == set()
+    assert "ZZZA" not in controller.icao_to_group  # A's own type is gone
+    assert controller.icao_to_group["ZZZB"] == "JET LARGE"
+    assert controller.db_source == str(b)
+    controller.deleteLater()
+
+
+def test_failed_or_cancelled_open_keeps_the_study(gse_db, tmp_path, monkeypatch):
+    import gse
+
+    a = _study_with(tmp_path, "a.alaqs", "ZZZA", "JET SMALL")
+    empty = tmp_path / "empty.alaqs"
+    sqlite3.connect(empty).close()
+    controller = gse.MainController(str(DATA / "default_gse.csv"), "csv")
+    controller.open_study(str(a), "sqlite")
+    truck = _item(gse_db, "Catering Truck")
+    controller.movement_assignments = {CODE: [GSEAssignment(True, truck, 30.0)]}
+    controller.touched_codes = {CODE}
+    movements = controller.movements_df
+
+    assert not controller.open_study(str(empty), "sqlite")
+    monkeypatch.setattr(
+        QtWidgets.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
+    )
+    controller.open_database_dialog()  # cancelled
+    assert controller.db_source == str(a) and controller.backend == "sqlite"
+    assert controller.movements_df is movements
+    assert controller.icao_to_group["ZZZA"] == "JET SMALL"
+    assert list(controller.movement_assignments) == [CODE]
+    assert controller.touched_codes == {CODE}
+    controller.deleteLater()
