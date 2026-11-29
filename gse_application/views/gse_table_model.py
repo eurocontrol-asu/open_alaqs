@@ -43,7 +43,7 @@ class GSETableModel(QAbstractTableModel):
             "Stage IV",
             "Stage V",
         ]
-        self._valid_fuels = ["Diesel", "Gasoline", "Electric", "Hybrid"]
+        self._valid_fuels = ["Diesel", "Gasoline", "Petrol", "Electric", "Hybrid"]
 
     def rowCount(self, parent=None):
         return len(self._gse_list)
@@ -135,11 +135,14 @@ class GSETableModel(QAbstractTableModel):
                 if val < 0:
                     QMessageBox.warning(None, "Invalid Value", f"{attr} must be >= 0")
                     return False
-                if attr == "deterioration_factor" and val > 1.0:
+                if attr == "deterioration_factor" and val < 1.0:
+                    # A multiplier for age and maintenance: 1 for a new
+                    # engine, above 1 for an older one (ICAO Doc 9889 uses
+                    # 1.03 in its example).
                     QMessageBox.warning(
                         None,
                         "Invalid Value",
-                        "Deterioration factor should typically be <= 1.0",
+                        "Deterioration factor must be 1.0 or more",
                     )
                     return False
             return True

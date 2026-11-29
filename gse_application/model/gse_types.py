@@ -24,6 +24,10 @@ class EmissionFactor:
     NOx_g_per_kWh: float
     PM_g_per_kWh: float
     SOx_g_per_kWh: float
+    fuel: str = ""
+    FC_g_per_kWh: float = 0.0
+    technology: str = ""
+    source: str = ""
 
 
 @dataclass

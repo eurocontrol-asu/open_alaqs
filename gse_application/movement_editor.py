@@ -18,6 +18,25 @@ from qgis.PyQt.QtWidgets import (
 )
 
 
+def _default_time_and_deterioration(gse_obj):
+    """Operating time (min) and deterioration factor of a new assignment:
+    the item's own `time` and `deterioration_factor`, else 10 min and 1."""
+    time = float(getattr(gse_obj, "time", 0) or 0)
+    deterioration = float(getattr(gse_obj, "deterioration_factor", 0) or 0)
+    return (
+        (time if time > 0 else 10.0),
+        1,
+        (deterioration if deterioration > 0 else 1.0),
+    )
+
+
+def _equipment_key(gse_obj):
+    get = (
+        gse_obj.get if isinstance(gse_obj, dict) else lambda k: getattr(gse_obj, k, "")
+    )
+    return (get("type") or "", get("description") or "")
+
+
 @dataclass
 class GSEAssignment:
     assigned: bool
@@ -47,6 +66,9 @@ class MovementEditor(QDialog):
         self.icao_to_group = icao_to_group or {}
         self.gse_list = gse_list or []
         self.gse_columns = ["type", "description", "power", "load", "fuel", "Stage"]
+        # Movement codes edited here: their profiles are replaced on export,
+        # also when nothing is left assigned.
+        self.touched_codes = set()
 
         # --- Aircraft group mapping (use existing mapping!) ---
         if "ac_group" not in self.movements_df.columns:
@@ -58,6 +80,25 @@ class MovementEditor(QDialog):
                 )
             else:
                 self.movements_df["ac_group"] = "UNKNOWN"
+
+        unknown = sorted(
+            set(
+                self.movements_df.loc[
+                    self.movements_df["ac_group"] == "UNKNOWN", "aircraft"
+                ].astype(str)
+            )
+            if "aircraft" in self.movements_df.columns
+            else []
+        )
+        if unknown:
+            QMessageBox.warning(
+                self,
+                "Unknown aircraft types",
+                "These aircraft types have no aircraft group, so their movements "
+                "are in group UNKNOWN, which OpenALAQS never matches:\n"
+                + ", ".join(unknown[:30])
+                + (" ..." if len(unknown) > 30 else ""),
+            )
 
         self.movement_codes = self.get_movement_codes()
         if not self.movement_codes:
@@ -138,36 +179,31 @@ class MovementEditor(QDialog):
                 # Start with existing assignments for this code
                 prev_assigns = existing_assignments.get(code, [])
 
-                # Get set of GSE types already assigned
+                # Items already in the list
                 assigned_types = set()
                 for a in prev_assigns:
                     gse_obj = (
                         a.gse_obj if hasattr(a, "gse_obj") else a.get("gse_obj", None)
                     )
                     if gse_obj:
-                        gse_type = (
-                            gse_obj.get("type", "")
-                            if isinstance(gse_obj, dict)
-                            else getattr(gse_obj, "type", "")
-                        )
-                        assigned_types.add(gse_type)
+                        assigned_types.add(_equipment_key(gse_obj))
 
-                # Add any GSE from gse_list that wasn't already assigned
+                # Add the items of gse_list that are not in the list yet
+                # (by type and description: every item but the GPUs has
+                # the type "GSE")
                 for g in self.gse_list:
-                    gse_type = (
-                        g.get("type", "")
-                        if isinstance(g, dict)
-                        else getattr(g, "type", "")
-                    )
-                    if gse_type not in assigned_types:
-                        prev_assigns.append(GSEAssignment(False, g, 10.0, 1, 1.0))
+                    if _equipment_key(g) not in assigned_types:
+                        prev_assigns.append(
+                            GSEAssignment(False, g, *_default_time_and_deterioration(g))
+                        )
 
                 self.assignments[code] = prev_assigns
         else:
             # Reset mode - create new assignments with defaults
             for code in self.movement_codes:
                 self.assignments[code] = [
-                    GSEAssignment(False, g, 10.0, 1, 1.0) for g in self.gse_list
+                    GSEAssignment(False, g, *_default_time_and_deterioration(g))
+                    for g in self.gse_list
                 ]
 
     def on_movement_change(self, idx):
@@ -179,16 +215,19 @@ class MovementEditor(QDialog):
     def update_time(self, row, value):
         code = self.current_movement_code
         self.assignments[code][row].time = value
+        self.touched_codes.add(code)
         self.refresh_summary_table()
 
     def update_count(self, row, value):
         code = self.current_movement_code
         self.assignments[code][row].count = value
+        self.touched_codes.add(code)
         self.refresh_summary_table()
 
     def update_deterioration(self, row, value):
         code = self.current_movement_code
         self.assignments[code][row].deterioration_factor = value
+        self.touched_codes.add(code)
         self.refresh_summary_table()
 
     def refresh_table(self):
@@ -223,7 +262,7 @@ class MovementEditor(QDialog):
 
             # Count: editable, with spinbox
             count_spin = QSpinBox()
-            count_spin.setMinimum(0)
+            count_spin.setMinimum(1)  # untick "Assigned" for none
             count_spin.setMaximum(99)
             count_spin.setValue(int(assign.count))
             count_spin.valueChanged.connect(partial(self.update_count, i))
@@ -232,7 +271,7 @@ class MovementEditor(QDialog):
             # Deterioration factor: editable, with spinbox
             det_spin = QDoubleSpinBox()
             det_spin.setDecimals(2)
-            det_spin.setMinimum(0.5)
+            det_spin.setMinimum(1.0)  # 1 for a new engine, more for an older one
             det_spin.setMaximum(5.0)
             det_spin.setValue(float(getattr(assign, "deterioration_factor", 1.0)))
             det_spin.valueChanged.connect(partial(self.update_deterioration, i))
@@ -316,6 +355,7 @@ class MovementEditor(QDialog):
         code = self.movement_codes[idx]
         assign = self.assignments[code][row]
         assign.assigned = bool(state)
+        self.touched_codes.add(code)
         # Optionally, could enable/disable editable fields here.
         self.refresh_summary_table()
 

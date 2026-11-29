@@ -163,7 +163,7 @@ def test_several_items_and_a_gpu(gse_db, study):
         sqlite3.connect(study)
         .execute(
             "SELECT emis_type, time FROM default_gate_profiles "
-            "WHERE source = 'GSE Application' ORDER BY emis_type"
+            "WHERE source = 'GSE Application' AND op_type = 'D' ORDER BY emis_type"
         )
         .fetchall()
     )
@@ -185,9 +185,13 @@ def test_other_categories_keep_their_profiles(gse_db, study):
         "FROM default_gate_profiles"
     ).fetchall()
     assert len(rows) == before
-    replaced = [r for r in rows if r[4] == "GSE Application"]
-    assert [r[:4] for r in replaced] == [("REMOTE", "JET SMALL", "GSE", "D")]
-    # The arrival row of the same category is the shipped one.
+    replaced = sorted(r[:4] for r in rows if r[4] == "GSE Application")
+    # Both classes of the exported category: the GPU row is a zero row.
+    assert replaced == [
+        ("REMOTE", "JET SMALL", "GPU", "D"),
+        ("REMOTE", "JET SMALL", "GSE", "D"),
+    ]
+    # The arrival rows of the same category are the shipped ones.
     assert ("REMOTE", "JET SMALL", "GSE", "A") in [r[:4] for r in rows]
 
 

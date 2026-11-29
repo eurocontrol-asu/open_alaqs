@@ -102,7 +102,10 @@ Below are short descriptions for each main tab/section in the application and wh
 ## Notes
 
 - Movement .csv parsing is defensive: missing or empty files will trigger user-facing warnings. The expected columns are defined in `gse.py` (see `MOVEMENTS_HEADERS`).
-- When exporting emissions back to the OpenALAQS DB the code will create `default_gate_profiles` table if missing and replaces only the rows it calculated (same gate type, aircraft group, emission type and operation type); the rows of the other categories are kept.
+- When exporting emissions back to the OpenALAQS DB the code creates the `default_gate_profiles` table if missing and replaces the GSE and GPU rows of every category (gate type, aircraft group, operation type) edited in the Assign GSE window or with at least one assigned item. A class with nothing emitting in such a category (electric equipment, time 0, nothing assigned) gets a zero row (time 0, rates 0), so that its earlier profile does not remain. The rows of the other categories are kept.
+- Items that cannot be calculated (no emission factor for their fuel, stage and power; invalid power, load factor, time, count or deterioration factor; hybrid fuel) are listed, and both exports ask for confirmation (default: No). Rows of the affected categories exported anyway have `source` "GSE Application (incomplete: items left out)".
+- An emission factor table with an unreadable power range, a missing, non-numeric or negative pollutant value, or overlapping power ranges for the same stage and fuel stops the calculation. With a `fuel` column, factors are looked up by fuel (rows without a fuel are diesel rows); a table without one applies to every combustion fuel.
+- The deterioration factor applies to CO, HC, NOx and PM10, not to SOx.
 - The `doc/GSE-documentation.docx` file contains additional details and user guide material. There a more thorough explanation of inputs, formats and examples can be found.
 
 ## Contact and license

@@ -176,6 +176,8 @@ class MainController(QMainWindow):
         self.db = None
         self.movements_df = pd.DataFrame(columns=MOVEMENTS_HEADERS)
         self.movement_assignments = []
+        # Movement codes edited in the movement editor since the last reset.
+        self.touched_codes = set()
 
         self.load_all_tabs()
 
@@ -278,6 +280,26 @@ class MainController(QMainWindow):
                         )
                     else:
                         self.movements_df = df[MOVEMENTS_HEADERS]
+
+                # --- Aircraft groups from the study, as the plugin uses them ---
+                try:
+                    ac_df = pd.read_sql_query(
+                        "SELECT icao, ac_group FROM default_aircraft", conn
+                    )
+                    study_groups = {
+                        str(i).strip(): str(g).strip()
+                        for i, g in zip(ac_df["icao"], ac_df["ac_group"])
+                        if i is not None and g is not None
+                    }
+                    # The study's table wins over the application's copy.
+                    self.icao_to_group = {**self.icao_to_group, **study_groups}
+                except Exception as e:
+                    QMessageBox.warning(
+                        self,
+                        "Aircraft Mapping",
+                        "Could not read the study's default_aircraft table; the "
+                        f"application's default_aircraft.csv is used: {e}",
+                    )
 
                 # --- Gate mapping from shapes_gates table ---
                 try:
@@ -438,6 +460,7 @@ class MainController(QMainWindow):
             if msgbox.clickedButton() == reset_button:
                 self.movement_assignments = None
                 reset_assignments = True
+                self.touched_codes = set()
             elif msgbox.clickedButton() == modify_button:
                 reset_assignments = False
             elif msgbox.clickedButton() == cancel_button:
@@ -457,6 +480,7 @@ class MainController(QMainWindow):
 
         if dlg.exec():
             new_assignments = dlg.get_assignments()
+            self.touched_codes |= dlg.touched_codes
 
             if not reset_assignments and self.movement_assignments:
                 self.movement_assignments = merge_and_replace_assignments(
@@ -490,6 +514,7 @@ class MainController(QMainWindow):
             backend=self.backend,
             path=self.db_source,
             parent=self,
+            scope=self.touched_codes,
         )
         dlg.exec()
 
