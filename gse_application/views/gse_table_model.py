@@ -36,6 +36,7 @@ class GSETableModel(QAbstractTableModel):
             "GSE",
         ]
         self._valid_stages = [
+            "Pre-Stage I",
             "Stage I",
             "Stage II",
             "Stage IIIA",

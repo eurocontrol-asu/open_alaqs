@@ -84,6 +84,60 @@ ISO 8601.
 - GSE application: the test database `gse_application/tests/example_db.alaqs`
   had no `gate_emissions_code` column, so the application refused its movements
   ("missing columns"); a gate type also ended with a line break.
+- GSE application, default emission factors: the old table had no factor for
+  every Stage IV item below 56 kW, every Stage IIIB item below 37 kW and every
+  item above 560 kW, and split the combined HC+NOx limit of Stage IIIA and of
+  Stage IIIB 37 to 56 kW 50/50 (HC 2.0, NOx 2.0 g/kWh), 15 % (4.7) and 47 %
+  (7.5) below the limit for three rows. The table now holds Guidebook factors
+  for every stage, power and fuel (see Changed).
+
+### Changed
+
+- GSE application, default data (`gse_application/model/database/`, see its
+  README):
+  + Emission factors: the EMEP/EEA Guidebook 2023 (1.A.4) Tier 3 factors per
+    stage, power band and fuel, instead of the EU type-approval limits applied
+    to every fuel, with Stage V and gasoline factors added, the Guidebook's
+    transient adjustment for diesel by load factor, and SOx from 10 mg/kg fuel
+    sulphur (was 0.1 g/kWh, about 200 mg/kg). `build_emission_factors.py
+    --sulphur` writes a table for another sulphur content. The corrected
+    limits ship as a reference file (`sources/eu_nonroad_diesel_limits.csv`).
+  + Equipment list: each item has the stage in force in 2016 for its power (a
+    technology scenario; it was Stage I for all), a default operating time per
+    operation from ACRP Report 149 (narrow-body) or ICAO Doc 9889, and diesel
+    for the belt loader, passenger stairs and cabin cleaning vehicles (was
+    petrol). Added: air starter, diesel baggage tractor, conventional
+    pushback tractor, de-icing truck, passenger bus, bobtail and maintenance
+    lift.
+- Default gate profiles (`default_gate_profiles`, in the study template and the
+  training example): rebuilt by the GSE application from an illustrative
+  turnaround per gate type and aircraft group, with the operating times per
+  turnaround that ACRP Report 149 (2015, five US airports) proposes as
+  defaults (`build_default_gate_profiles.py`). 58 rows instead of 54; CARGO
+  now has profiles for all aircraft groups (cargo JET LARGE had no GSE or GPU
+  emissions at all). The GPU load factor is 0.2, and 0.3 for a separate
+  wide-body GPU, provisionally derived from Zurich Airport's GPU fuel data
+  (was 0.5). Per turnaround at PIER and REMOTE stands, NOx is 4 to 15 times
+  lower than before and CO 3 to 13 times lower for jets other than JET
+  BUSINESS and for turboprops (narrow-body 0.10 to 0.11 kg NOx, wide-body
+  0.15 to 0.16 kg); at CARGO stands NOx is 3 to 16 times lower, and CO is
+  higher for JET BUSINESS; SOx is no longer 0. These are scenarios, not
+  validated airport emissions. Existing studies keep their table; the 5.4.4
+  table is kept as `open_alaqs/database/data/legacy/default_gate_profiles_5.4.4.csv`.
+  `gse_application/model/database/apply_gate_profiles.py` puts either set into
+  a study, replacing only the rows shipped with OpenALAQS, with a backup and a
+  dry run.
+
+### Documentation
+
+- New page [Ground support equipment](documents/methods/GROUND_SUPPORT_EQUIPMENT.md):
+  how GSE and GPU emissions are calculated, the default gate profiles and the
+  GSE application's default data with their sources, ten assumptions with
+  their effect, a sensitivity table (engine stage, load factors,
+  equipment-minutes, deterioration, gasoline belt loaders and stairs,
+  electric GPU), recommendations for replacing the defaults in a study, and
+  how the data were checked. [Upgrading from 5.4.4](documents/user/UPGRADING.md#upgrading-from-544)
+  lists what changes for existing studies.
 
 ### Tests
 
@@ -91,6 +145,9 @@ ISO 8601.
   emissions computed by the plugin) and `test_gse_application_export`
   (export scope and zero rows, the export guard, rounding, input and factor
   table validation, deterioration and SOx, the movement editor).
+- New: `test_gse_application_default_data` (default factors, equipment and
+  profiles against their sources and builders, one item by hand from the
+  Guidebook, sulphur parameter, sensitivity table, `apply_gate_profiles`).
 
 ## [5.4.4] - 2026-11-24
 

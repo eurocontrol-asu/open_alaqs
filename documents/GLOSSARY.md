@@ -56,7 +56,7 @@ Short definitions of the terms and abbreviations used in the OpenALAQS documenta
 
 ## G
 
-**GSE, GPU**: ground support equipment and ground power unit at the gate. [Method](methods/AIRCRAFT_EMISSIONS.md#gse-and-gpu)
+**GSE, GPU**: ground support equipment and ground power unit at the gate. [Method](methods/AIRCRAFT_EMISSIONS.md#gse-and-gpu), [default data and assumptions](methods/GROUND_SUPPORT_EQUIPMENT.md)
 
 ## I
 

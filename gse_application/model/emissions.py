@@ -8,6 +8,12 @@ edition 2023, Appendix 2 to Chapter 3, Eq. 3-A2-5):
 The deterioration factor DF applies to CO, HC, NOx and PM10, not to SOx,
 which follows the fuel burnt and its sulphur content.
 
+For diesel factors taken from the EMEP/EEA Guidebook 2023 (chapter 1.A.4,
+Table 3-6, rows with a `technology` value), EF is multiplied by the
+Guidebook's transient operation adjustment factor (Table 3-14), chosen by
+the technology of the factor row and the load factor: the base factors are
+for steady-state test cycles, GSE run mostly at low and varying load.
+
 OpenALAQS stores per category (gate type, aircraft group, arrival or
 departure) and class (GSE, GPU) a rate in g/h and a time in minutes, and
 computes the grams of an operation as rate x time / 60 (plugin:
@@ -28,6 +34,33 @@ POLLUTANT_FACTORS = (
 # Pollutants the deterioration factor applies to.
 DETERIORATING = ("co", "hc", "nox", "pm10")
 CLASSES = ("GSE", "GPU")
+
+# EMEP/EEA Guidebook 2023, 1.A.4, Table 3-14: transient operation adjustment
+# factors for diesel engines, per technology group and load band, for
+# NOx, VOC, CO, TSP and FC. VOC applies to HC, TSP to PM10 and FC to SOx
+# (SOx is proportional to the fuel burnt).
+_TAF = {
+    "Stage II and prior": {
+        "high": {"nox": 0.95, "hc": 1.05, "co": 1.53, "pm10": 1.23, "sox": 1.01},
+        "middle": {"nox": 1.025, "hc": 1.67, "co": 2.05, "pm10": 1.6, "sox": 1.095},
+        "low": {"nox": 1.1, "hc": 2.29, "co": 2.57, "pm10": 1.97, "sox": 1.18},
+    },
+    "Stage IIIA": {
+        "high": {"nox": 1.04, "hc": 1.05, "co": 1.53, "pm10": 1.47, "sox": 1.01},
+        "middle": {"nox": 1.125, "hc": 1.67, "co": 2.05, "pm10": 1.92, "sox": 1.095},
+        "low": {"nox": 1.21, "hc": 2.29, "co": 2.57, "pm10": 2.37, "sox": 1.18},
+    },
+}
+# Technology of a Guidebook factor row -> Table 3-14 group. Stage IIIB, IV
+# and V: factor 1 (Table 3-14: "Stage IIIB-V").
+_TAF_GROUP = {
+    "<1981": "Stage II and prior",
+    "1981-1990": "Stage II and prior",
+    "1991-Stage I": "Stage II and prior",
+    "Stage I": "Stage II and prior",
+    "Stage II": "Stage II and prior",
+    "Stage IIIA": "Stage IIIA",
+}
 
 # Fuel names are compared without case. These have a fixed meaning; any
 # other name (e.g. CNG) is written in capitals and matches factor rows of
@@ -132,6 +165,27 @@ def emission_factor_row(ef_list, stage, power, fuel="Diesel"):
         ):
             return ef
     return None
+
+
+def load_band(load_factor):
+    """Table 3-14 load band: high above 0.45, middle 0.25 to 0.45, low below."""
+    if load_factor > 0.45:
+        return "high"
+    if load_factor >= 0.25:
+        return "middle"
+    return "low"
+
+
+def transient_factors(ef_row, load_factor):
+    """Guidebook Table 3-14 factors for a diesel Guidebook row, else 1."""
+    ones = {name: 1.0 for name, _ in POLLUTANT_FACTORS}
+    ef_row = _as_dict(ef_row)
+    if normalise_fuel(ef_row.get("fuel") or "Diesel") != "Diesel":
+        return ones
+    group = _TAF_GROUP.get(str(ef_row.get("technology") or "").strip())
+    if group is None:
+        return ones
+    return dict(_TAF[group][load_band(load_factor)])
 
 
 def _overlap(a, b):
@@ -239,11 +293,13 @@ def assignment_problem(item, minutes, count, deterioration):
 
 
 def grams_per_operation(item, ef_row, minutes, count=1, deterioration=1.0):
-    """Grams of each pollutant for `count` items running `minutes`."""
+    """Grams of each pollutant for `count` items running `minutes`,
+    with the transient adjustment of the factor row (see module doc)."""
     energy_kwh = item["power"] * item["load"] * minutes / 60.0 * count
+    taf = transient_factors(ef_row, item["load"])
     grams = {}
     for name, field in POLLUTANT_FACTORS:
-        value = float(ef_row[field]) * energy_kwh
+        value = float(_as_dict(ef_row)[field]) * taf[name] * energy_kwh
         if name in DETERIORATING:
             value *= deterioration
         grams[name] = value

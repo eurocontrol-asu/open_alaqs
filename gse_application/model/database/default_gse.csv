@@ -1,27 +1,35 @@
 type,description,power,load,fuel,Stage,time,deterioration_factor
-GPU,400 Hz Ground Power Unit,142.0,0.5,Diesel,Stage I,1.0,1.0
-GSE,Baggage Belt loader,33.0,0.25,Petrol,Stage I,1.0,1.0
-GSE,Baggage Cart Tractor,0.0,0.0,Electric,Stage I,1.0,1.0
-GSE,Cabin Cleaning Truck,132.0,0.1,Diesel,Stage I,1.0,1.0
-GSE,Cabin Cleaning Van,61.0,0.1,Petrol,Stage I,1.0,1.0
-GSE,Cabin Cleaning Vehicle,48.0,0.1,Petrol,Stage I,1.0,1.0
-GSE,Cargo Delivery,33.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Cargo Loader,62.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Cargo Loader large (B747 Main Deck),59.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Cars   BZRA/B,50.0,0.2,Petrol,Stage I,1.0,1.0
-GSE,Catering Truck,110.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Cleaning Generator large,3.5,0.8,Petrol,Stage I,1.0,1.0
-GSE,Cleaning Generator small,2.2,0.8,Petrol,Stage I,1.0,1.0
-GSE,Fork Lift,66.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Gear mounted push-back tractor,60.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,GSE/GA Fuel Truck,90.0,0.1,Diesel,Stage I,1.0,1.0
-GSE,Large Fork Lift,75.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Lavatory Truck,110.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Line Maintenance Truck,95.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Mobile Air Starter / Air Climate Unit,150.0,0.5,Diesel,Stage I,1.0,1.0
-GSE,Narrowbody Towbarless aircraft tug,275.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Passenger Stairs,57.0,0.25,Petrol,Stage I,1.0,1.0
-GSE,Refuelling Dispenser Truck,90.0,0.1,Diesel,Stage I,1.0,1.0
-GSE,Refuelling Tanker Truck,200.0,0.1,Diesel,Stage I,1.0,1.0
-GSE,Water Truck,110.0,0.25,Diesel,Stage I,1.0,1.0
-GSE,Widebody towbarless aircraft tug,450.0,0.25,Diesel,Stage I,1.0,1.0
+GPU,400 Hz Ground Power Unit,142.0,0.2,Diesel,Stage IV,17.5,1.0
+GPU,400 Hz Ground Power Unit (wide-body),142.0,0.3,Diesel,Stage IV,27.5,1.0
+GSE,Air Climate Unit (ACU),150.0,0.5,Diesel,Stage IV,20.5,1.0
+GSE,Air Starter Unit,150.0,0.9,Diesel,Stage IV,4.0,1.0
+GSE,Baggage Belt loader,33.0,0.25,Diesel,Stage IIIA,23.5,1.0
+GSE,Baggage Cart Tractor,0.0,0.0,Electric,Stage V,14.0,1.0
+GSE,Baggage Tractor (diesel),30.0,0.5,Diesel,Stage IIIA,14.0,1.0
+GSE,Bobtail Truck,90.0,0.25,Diesel,Stage IV,10.0,1.0
+GSE,Cabin Cleaning Truck,132.0,0.1,Diesel,Stage IV,11.0,1.0
+GSE,Cabin Cleaning Van,61.0,0.1,Diesel,Stage IV,9.0,1.0
+GSE,Cabin Cleaning Vehicle,48.0,0.1,Diesel,Stage IIIB,9.0,1.0
+GSE,Cargo Delivery,33.0,0.25,Diesel,Stage IIIA,6.5,1.0
+GSE,Cargo Loader,62.0,0.25,Diesel,Stage IV,23.5,1.0
+GSE,Cargo Loader large (B747 Main Deck),59.0,0.25,Diesel,Stage IV,45.5,1.0
+GSE,Cars BZRA/B,50.0,0.2,Gasoline,Pre-Stage I,10.0,1.0
+GSE,Catering Truck,110.0,0.25,Diesel,Stage IV,21.0,1.0
+GSE,Cleaning Generator large,3.5,0.8,Gasoline,Stage II,10.0,1.0
+GSE,Cleaning Generator small,2.2,0.8,Gasoline,Stage II,10.0,1.0
+GSE,De-icing Truck,180.0,0.35,Diesel,Stage IV,10.0,1.0
+GSE,Fork Lift,66.0,0.25,Diesel,Stage IV,10.0,1.0
+GSE,Gear mounted push-back tractor,60.0,0.25,Diesel,Stage IV,7.0,1.0
+GSE,GSE/GA Fuel Truck,90.0,0.1,Diesel,Stage IV,9.0,1.0
+GSE,Large Fork Lift,75.0,0.25,Diesel,Stage IV,10.0,1.0
+GSE,Lavatory Truck,110.0,0.25,Diesel,Stage IV,8.0,1.0
+GSE,Line Maintenance Truck,95.0,0.25,Diesel,Stage IV,10.0,1.0
+GSE,Maintenance Lift,95.0,0.25,Diesel,Stage IV,10.0,1.0
+GSE,Narrowbody Towbarless aircraft tug,275.0,0.25,Diesel,Stage IV,7.0,1.0
+GSE,Passenger Bus,100.0,0.25,Diesel,Stage IV,10.0,1.0
+GSE,Passenger Stairs,57.0,0.25,Diesel,Stage IV,3.0,1.0
+GSE,Pushback Tractor (conventional),95.0,0.25,Diesel,Stage IV,9.0,1.0
+GSE,Refuelling Dispenser Truck,90.0,0.1,Diesel,Stage IV,17.0,1.0
+GSE,Refuelling Tanker Truck,200.0,0.1,Diesel,Stage IV,17.0,1.0
+GSE,Water Truck,110.0,0.25,Diesel,Stage IV,5.0,1.0
+GSE,Widebody towbarless aircraft tug,450.0,0.25,Diesel,Stage IV,12.0,1.0

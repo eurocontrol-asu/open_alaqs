@@ -46,6 +46,7 @@ This index lists every document, by what you want to do and by reader. Installat
 | [Aircraft emissions](methods/AIRCRAFT_EMISSIONS.md) | bymode and BFFM2, fuel flow, NOx correction, particulate matter, taxiing, APU, GSE, engine start, flight profiles, ADS-B |
 | [Ambient conditions aloft](methods/ATMOSPHERE_ALOFT.md) | temperature, pressure and humidity at each segment's height |
 | [Helicopters](methods/HELICOPTERS.md) | FOCA 2015 method, catalog, trajectories |
+| [Ground support equipment](methods/GROUND_SUPPORT_EQUIPMENT.md) | GSE and GPU at the gate: method, default data and their sources, assumptions, how to replace them for a study |
 | [Stationary sources and road traffic](methods/STATIONARY_AND_ROAD.md) | COPERT roadways and parkings, point and area sources, engine test sites, Smooth & Shift |
 | [Reference data](methods/REFERENCE_DATA.md) | the default database tables and where their data come from |
 | [Derivation of the Smooth & Shift parameters (PDF)](pdf/038_Derivation_of_Smooth_and_Shift_Parameters_for_ALAQS-AV.pdf) | EUROCONTROL report EEC/SEE/2005/016 |

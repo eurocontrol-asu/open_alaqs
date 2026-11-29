@@ -155,5 +155,8 @@ Other vehicle / aircraft / GSE emission factor datasets in
 `default_helicopter.csv`, `default_helicopter_engines.csv`,
 `default_gate_profiles.csv`,
 `default_stationary_*.csv`) are separately maintained and are not part
-of the COPERT road traffic data. See `DEPRECATIONS.md` for aircraft
+of the COPERT road traffic data. `default_gate_profiles.csv` is built by
+the GSE application from its own default data; provenance in
+[Ground support equipment](../methods/GROUND_SUPPORT_EQUIPMENT.md), rebuilding in
+[`gse_application/model/database/README.md`](../../gse_application/model/database/README.md). See `DEPRECATIONS.md` for aircraft
 engine EI column-level deprecations.
