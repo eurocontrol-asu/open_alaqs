@@ -16,6 +16,7 @@ Contents:
   - [Main tables](#main-tables)
   - [Assign GSE window](#assign-gse-window)
   - [Emissions calculator window](#emissions-calculator-window)
+    - [Updating a study](#updating-a-study)
 - [Notes](#notes)
 - [Contact and license](#contact-and-license)
 
@@ -83,12 +84,14 @@ Below are short descriptions for each main tab/section in the application and wh
   - Input formats: The application reads movements from the `user_aircraft_movements` table of an OpenALAQS SQLite database (.alaqs / .db) or from a movements CSV. When a .csv file is chosen with "Open Database", the application does not read that file itself: it looks in the same folder for `user_aircraft_movements.csv`, then `movements.csv`, and reads the first one found with `;` as the separator.
   - Required columns: the movements CSV, or the `user_aircraft_movements` table, must contain all 20 movement headers listed in `MOVEMENTS_HEADERS` in `gse.py` (`runway_time`, `block_time`, `aircraft`, `gate`, `departure_arrival`, `runway`, `engine_name`, `profile_id`, `track_id`, `taxi_route`, `tow_ratio`, `apu_code`, `gate_emissions_code`, `taxi_engine_count`, the three `set_time_of_main_engine_...` columns, `engine_thrust_level_for_taxiing`, `taxi_fuel_ratio`, `number_of_stop_and_gos`); otherwise a warning lists the missing columns and no movements are loaded. An `ac_group` column is not accepted in place of `aircraft`.
   - Editing: Movements are typically edited outside the application (.csv or .alaqs); however, a new movements .csv can be loaded via the "Open Database" action and then the "Assign GSE" flow can be re-run. The Movement Editor dialog allows assigning GSE per movement code and adjusting time, count and deterioration factor per assignment.
+  - Opening another study: "Open Database" with another file drops the assignments and the list of edited categories of the previous study (they belong to its movements) and rebuilds the aircraft groups from `model/database/default_aircraft.csv` and the new study. If no movements can be loaded from the file, the previous study stays open with its assignments.
 
 ### Assign GSE window
 ![alt text](images/assign_gse.png)
   - Purpose: The Assign GSE window (Movement Editor) presents a list of movement codes (ac_group/gate_type/A|D) and the available GSE list. It allows toggling assignment status and editing the time, count and deterioration factor for each assignment.
-  - Reset vs Modify: When existing assignments are present the dialog prompts to either "Reset" (clear previous assignments and start fresh) or "Modify" (keep existing assignments and allow additions/removals). A "Cancel" option aborts the operation.
-  - Behaviour: Assignments are stored in-memory in the main application until the dialog is accepted and the assignments are merged into the controller state. The movement summary table shows active assignments and their parameters.
+  - Reset vs Modify: When existing assignments are present the dialog prompts to either "Reset" (start from no assignments) or "Modify" (keep existing assignments and allow additions/removals). A "Cancel" option aborts the operation.
+  - Behaviour: the window works on a copy of the assignments. OK stores them in the main application (and, after Reset, replaces the previous ones); Cancel leaves the assignments as they were, also after Reset. A new assignment starts with the item's own time and deterioration factor; the count is at least 1 (untick "Assigned" for none) and the deterioration factor at least 1. The movement summary table shows active assignments and their parameters.
+  - Edited categories: every category (aircraft group, gate type, arrival or departure) in which an item was ticked, unticked or changed is remembered until a Reset or until another study is opened. The database export replaces the profiles of these categories, also when nothing is left assigned in them (see [Updating a study](#updating-a-study)).
 
 ### Emissions calculator window
 ![alt text](images/emissions_calculator.png)
@@ -99,14 +102,29 @@ Below are short descriptions for each main tab/section in the application and wh
     - the currently opened OpenALAQS SQLite database (the dialog will update the `default_gate_profiles` table) when the application was opened from a `.alaqs` / `.db` file.
   - Warnings and save prompts: If calculation results exist and were not exported, closing the Emissions Calculator dialog triggers a prompt asking whether to export the results. The prompt offers exporting to .csv or updating the OpenALAQS DB (if applicable); choosing Cancel leaves the dialog open. If an export is performed successfully the dialog closes automatically.
 
+#### Updating a study
+
+"Update OpenALAQS DB" writes to the study's `default_gate_profiles`:
+
+1. **Which rows.** For every category edited in the Assign GSE window or with at least one assigned item, the GSE row and the GPU row are replaced (both, since the window assigns both classes of a category). A class with nothing emitting (electric equipment, time 0, nothing assigned) gets a zero row: time 0, rates 0. All other rows stay as they are.
+2. **Confirmation.** The application asks before it writes (default answer: No) when:
+   - an assigned item cannot be calculated (no emission factor, invalid input, hybrid fuel); the rows of its category are then written with `source` "GSE Application (incomplete: items left out)";
+   - it would replace a row of your own: one that is neither a shipped default (compared on its whole content, so a shipped row you edited counts as yours) nor written by the application;
+   - it would set a row with emissions to zero.
+
+   The message lists these rows with their NOx per operation before and after. Replacing shipped rows or rows written by the application with non-zero rows asks nothing.
+3. **Afterwards.** Run the emissions inventory again: OpenALAQS reads the table when it calculates.
+
+The CSV export writes the same rows to a file; it asks only about items that cannot be calculated.
+
 ## Notes
 
 - Movement .csv parsing is defensive: missing or empty files will trigger user-facing warnings. The expected columns are defined in `gse.py` (see `MOVEMENTS_HEADERS`).
-- When exporting emissions back to the OpenALAQS DB the code creates the `default_gate_profiles` table if missing and replaces the GSE and GPU rows of every category (gate type, aircraft group, operation type) edited in the Assign GSE window or with at least one assigned item. A class with nothing emitting in such a category (electric equipment, time 0, nothing assigned) gets a zero row (time 0, rates 0), so that its earlier profile does not remain. The rows of the other categories are kept.
-- Items that cannot be calculated (no emission factor for their fuel, stage and power; invalid power, load factor, time, count or deterioration factor; hybrid fuel) are listed, and both exports ask for confirmation (default: No). Rows of the affected categories exported anyway have `source` "GSE Application (incomplete: items left out)".
-- An emission factor table with an unreadable power range, a missing, non-numeric or negative pollutant value, or overlapping power ranges for the same stage and fuel stops the calculation. With a `fuel` column, factors are looked up by fuel (rows without a fuel are diesel rows); a table without one applies to every combustion fuel.
+- When exporting emissions back to the OpenALAQS DB the code creates the `default_gate_profiles` table if missing; which rows it replaces and when it asks first is in [Updating a study](#updating-a-study).
+- With a factor table without a `fuel` column (as shipped up to 5.4.4), the diesel factors are used for every fuel; the calculator lists the non-diesel items that get them.
+- An emission factor table that is empty, or has a row without a stage, with fuel Electric or Hybrid, with an unreadable or empty power range (e.g. `100 <= P < 10`), with a missing, non-numeric or negative pollutant value, or with power ranges overlapping another row of the same stage and fuel, stops the calculation. Fuel names are compared without case; `Petrol` is `Gasoline`. Times between 0 and 0.01 min are rejected (times are stored with 2 decimals). With a `fuel` column, factors are looked up by fuel (rows without a fuel are diesel rows); a table without one applies to every combustion fuel.
 - The deterioration factor applies to CO, HC, NOx and PM10, not to SOx.
-- The `doc/GSE-documentation.docx` file contains additional details and user guide material. There a more thorough explanation of inputs, formats and examples can be found.
+- The `doc/GSE-documentation.docx` file is the 2016 description of the first version of the application (deliverable W16.06.03-D3): background, interdependencies and a demonstration. Its tables of default profiles and its export behaviour are those of that version; this README describes the current application.
 
 ## Contact and license
 

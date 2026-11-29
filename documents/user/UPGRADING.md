@@ -2,11 +2,20 @@
 
 This page is for users who open a study made with an earlier version of OpenALAQS. It lists which results change and how to update the study file.
 
+- [Upgrading from 5.4.4](#upgrading-from-544)
 - [Upgrading from 5.4.3](#upgrading-from-543)
 - [Upgrading from 5.4.2](#upgrading-from-542)
 - [Upgrading from 5.4.1](#upgrading-from-541)
 - [Upgrading from 5.4.0](#upgrading-from-540)
 - [Upgrading from 5.3.x](#upgrading-from-53x)
+
+## Upgrading from 5.4.4
+
+The release after 5.4.4 fixes the GSE application. Studies need no migration. The full list is in the [`CHANGELOG`](../../CHANGELOG.md).
+
+- **Gate profiles written by the GSE application.** Profiles written by an earlier version of the application gave OpenALAQS other emissions than the application showed (arrival with no emissions when both arrival and departure were assigned; grams per operation read as grams per hour). Recalculate them with the new application and update the study again. The shipped `default_gate_profiles` are not affected.
+- **What an update now writes.** The application replaces the GSE and GPU rows of every category you edit (zero rows where nothing emits) and asks before it writes when an assigned item cannot be calculated, when it would replace a row of your own, or when it would set emissions to zero. Details: [GSE application: Updating a study](../../gse_application/README.md#updating-a-study).
+- **Emission factor tables.** The application now refuses factor tables with an empty or overlapping power range, a missing stage or a missing, non-numeric or negative value, which it read before (a missing value as 0). A table without a `fuel` column, like the one shipped with 5.4.4, still applies to every fuel; the calculator lists the non-diesel items that get its diesel factors.
 
 ## Upgrading from 5.4.3
 

@@ -2,6 +2,7 @@ import csv
 import sqlite3
 
 from model import emissions as gse_emissions
+from model import profiles as gse_profiles
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
     QApplication,
@@ -220,6 +221,7 @@ class EmissionsCalculatorDialog(QDialog):
             self.table_output.resizeColumnsToContents()
             self.emissions_output = emissions
             self._warn_missing_factors()
+            self._warn_fuel_blind()
             self.btn_export_csv.setEnabled(True)
             self.btn_export_alaqs.setEnabled(True)
 
@@ -243,6 +245,21 @@ class EmissionsCalculatorDialog(QDialog):
                 "the emissions:\n\n" + self._problem_text(),
             )
 
+    def _warn_fuel_blind(self):
+        items = gse_emissions.fuel_blind_items(self.assignments, self.ef_list)
+        if items:
+            shown = "\n".join(items[:30])
+            if len(items) > 30:
+                shown += f"\n... and {len(items) - 30} more"
+            QMessageBox.warning(
+                self,
+                "Diesel factors for other fuels",
+                "The emission factor table has no fuel column, so its factors "
+                "(diesel engines) are used for every fuel, as in earlier "
+                "versions. These items are not diesel; their emissions, CO "
+                "above all, are likely too low:\n\n" + shown,
+            )
+
     def _confirm_incomplete_export(self):
         """True if nothing was left out, or the user exports anyway."""
         if not getattr(self, "missing_factors", []):
@@ -255,6 +272,76 @@ class EmissionsCalculatorDialog(QDialog):
             + "\n\nThe emissions of their movement categories would be too "
             "low. Export anyway? The exported rows of these categories are "
             "marked as incomplete in their source.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return reply == QMessageBox.StandardButton.Yes
+
+    def _existing_rows(self, cursor, categories):
+        """The GSE and GPU rows of the study for these categories."""
+        wanted = {(g.upper(), a.upper(), o.upper()) for g, a, o in categories}
+        cursor.execute(
+            "SELECT gate_type, ac_group, emis_type, time_unit, op_type, time, "
+            "emis_unit, co, hc, nox, sox, pm10, source FROM default_gate_profiles"
+        )
+        rows = [dict(zip(gse_profiles.COLUMNS, r)) for r in cursor.fetchall()]
+        return [
+            r
+            for r in rows
+            if (gse_profiles.key(r)[0], gse_profiles.key(r)[1], gse_profiles.key(r)[3])
+            in wanted
+            and gse_profiles.key(r)[2] in gse_emissions.CLASSES
+        ]
+
+    def replacement_notes(self, existing, emissions):
+        """Replacements that need the user's confirmation, as text: rows
+        of the user's own (not shipped, not exported by the application)
+        and rows with emissions that become zero."""
+        shipped = gse_profiles.shipped_rows()
+        new = {gse_profiles.key(e): e for e in emissions}
+        notes = []
+        for old in sorted(existing, key=gse_profiles.key):
+            k = gse_profiles.key(old)
+            label = "/".join((k[1], k[0], k[3])) + f" {k[2]}"
+            entry = new.get(k)
+            before = gse_profiles.grams(old, "nox")
+            after = gse_profiles.grams(entry, "nox") if entry else 0.0
+            change = f"NOx {before:.3g} g -> {after:.3g} g per operation"
+            if gse_profiles.origin(old, shipped) == "user":
+                notes.append(
+                    f"{label}: your row (source '{old['source']}') replaced, {change}"
+                )
+            elif before > 0 and after == 0:
+                notes.append(f"{label}: emissions set to zero, {change}")
+        return notes
+
+    def _confirm_replacement(self, existing, emissions):
+        """True if the export may replace the existing rows: nothing to
+        confirm, or the user confirms (default No)."""
+        notes = self.replacement_notes(existing, emissions)
+        missing = getattr(self, "missing_factors", [])
+        if not notes and not missing:
+            return True
+        text = []
+        if missing:
+            text.append(
+                "These assigned items cannot be calculated; the emissions of "
+                "their categories would be too low and their rows are marked "
+                "as incomplete:\n" + self._problem_text()
+            )
+        if notes:
+            shown = "\n".join(notes[:30])
+            if len(notes) > 30:
+                shown += f"\n... and {len(notes) - 30} more"
+            text.append("These rows of the study change:\n" + shown)
+        text.append(
+            "Movement categories whose GSE and GPU rows are replaced: "
+            f"{len(emissions) // 2}. Update the study anyway?"
+        )
+        reply = QMessageBox.question(
+            self,
+            "Update the OpenALAQS database?",
+            "\n\n".join(text),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -273,11 +360,6 @@ class EmissionsCalculatorDialog(QDialog):
         calculated are kept in `self.missing_factors`. An emission factor
         table with problems stops the calculation.
         """
-        problems = gse_emissions.validate_factor_table(self.ef_list)
-        if problems:
-            raise ValueError(
-                "The emission factor table cannot be used:\n" + "\n".join(problems)
-            )
         rows, self.missing_factors = gse_emissions.calculate(
             self.assignments, self.ef_list
         )
@@ -328,7 +410,7 @@ class EmissionsCalculatorDialog(QDialog):
             try:
                 # Get the emissions data in OpenALAQS format
                 emissions = self.reconfigure_emissions_table()
-                if not emissions or not self._confirm_incomplete_export():
+                if not emissions:
                     self.export_completed = False
                     return
 
@@ -364,6 +446,11 @@ class EmissionsCalculatorDialog(QDialog):
                 categories = {
                     (e["gate_type"], e["ac_group"], e["op_type"]) for e in emissions
                 }
+                existing = self._existing_rows(cursor, categories)
+                if not self._confirm_replacement(existing, emissions):
+                    conn.close()
+                    self.export_completed = False
+                    return
                 for gate_type, ac_group, op_type in sorted(categories):
                     cursor.execute(
                         "DELETE FROM default_gate_profiles WHERE lower(gate_type) = ? "

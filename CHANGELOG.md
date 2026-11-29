@@ -18,13 +18,12 @@ ISO 8601.
   equipment running 20 minutes got a third of its grams. Each category now has
   its own arrival and departure rows (one for GSE, one for GPU), `time` is the
   longest operating time of the items and the pollutants are the rate that
-  gives back the calculated grams. The export replaces only the rows it
-  calculated instead of emptying the table, so categories without assignments
-  keep their profiles instead of losing them (OpenALAQS then computes no GSE or
-  GPU emissions for them: no other aircraft group name is close enough for its
-  fallback match). The
-  dialog states the units under the output table. Profiles written by earlier
-  versions of the application should be recalculated.
+  gives back the calculated grams. The export no longer empties the table:
+  categories without assignments lost their profiles, and OpenALAQS then
+  computed no GSE or GPU emissions for them (no other aircraft group name is
+  close enough for its fallback match); which rows it replaces is in the next
+  entry. The dialog states the units under the output table. Profiles written
+  by earlier versions of the application should be recalculated.
 - GSE application, export to `default_gate_profiles`: the export replaces the
   GSE and the GPU row of every category edited in the Assign GSE window or with
   at least one assigned item, and writes a zero row (time 0, rates 0) for a
@@ -39,6 +38,16 @@ ISO 8601.
   and stop both exports unless the user confirms; the rows of the affected
   categories then say "incomplete" in their `source`. Hybrid equipment is
   reported as not supported.
+- GSE application: opening another study kept the assignments, edited
+  categories and aircraft groups of the previous one, so they could be
+  exported to the new study; Cancel in the Assign GSE window kept the edits
+  made before it (Modify) or dropped all assignments (Reset). Opening a study
+  now starts from a clean state, a failed open keeps the previous study, and
+  Cancel changes nothing. The database export asks for confirmation before
+  replacing a row of the user's own (compared on its whole content with the
+  shipped defaults) or setting emissions to zero, and lists the rows with
+  their NOx before and after. With a factor table without a fuel column, the
+  calculator lists the non-diesel items that get diesel factors.
 - GSE application: the stored rate was derived from the time before rounding
   it to 2 decimals, so OpenALAQS computed slightly other grams (1.234 min at
   100 g/h: 2.05 g instead of 2.06 g; 0.004 min: 0 g). The rate is now derived
@@ -46,13 +55,17 @@ ISO 8601.
 - GSE application: the deterioration factor multiplied SOx too; SOx follows
   the fuel burnt and its sulphur content, so the factor now applies to CO, HC,
   NOx and PM10 only.
-- GSE application: an emission factor table with an unreadable power range,
-  a pollutant value missing, not a number or negative, or two rows of the same
-  stage and fuel covering the same power now stops the calculation with a list
-  of the rows; missing pollutant columns were read as 0. The lookup takes the
-  item's fuel when the table has a `fuel` column (a row without a fuel is a
-  diesel row); a table without one, as shipped, applies to every combustion
-  fuel, as before. The movement editor's count starts at 1 (untick "Assigned"
+- GSE application: an emission factor table that is empty, or has a row
+  without a stage, with fuel Electric or Hybrid, with an unreadable or empty
+  power range (such as `100 <= P < 10`), with a pollutant value missing, not a
+  number or negative, or with two rows of the same stage and fuel covering the
+  same power now stops the calculation with a list of the rows; missing
+  pollutant columns were read as 0. The lookup takes the item's fuel when the
+  table has a `fuel` column (a row without a fuel is a diesel row; fuel names
+  are compared without case, `Petrol` is `Gasoline`); a table without one, as
+  shipped, applies to every combustion fuel, as before. An assigned item
+  without equipment data, or with emissions too large to compute, is listed
+  instead of skipped. The movement editor's count starts at 1 (untick "Assigned"
   for none), the deterioration factor at 1, and new assignments take the
   item's own time and deterioration factor. The aircraft groups come from the
   study's `default_aircraft` when it has one; the application's
