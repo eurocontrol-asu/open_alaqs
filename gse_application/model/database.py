@@ -10,6 +10,13 @@ import pandas as pd
 # --- DATA MODELS ---
 
 
+def _text(value) -> str:
+    """A cell as text; empty for a missing value (None or NaN)."""
+    if value is None or (isinstance(value, float) and value != value):
+        return ""
+    return str(value).strip()
+
+
 @dataclass
 class GSE:
     type: str
@@ -59,20 +66,31 @@ class EmissionFactor:
     NOx_g_per_kWh: float
     PM_g_per_kWh: float
     SOx_g_per_kWh: float
+    # Optional columns. A table without a fuel column applies to every
+    # combustion fuel (as up to 5.4.4); in a table with one, a row without
+    # a fuel is a diesel row (see model.emissions.emission_factor_row).
+    fuel: str = ""
+    FC_g_per_kWh: float = 0.0
+    technology: str = ""
+    source: str = ""
 
     @staticmethod
     def from_dict(d: dict):
         try:
             obj = EmissionFactor(
-                stage=str(d.get("stage", "")),
-                category=str(d.get("category", "")),
-                power_range=str(d.get("power_range", "")),
-                valid_as_of=str(d.get("valid_as_of", "")),
-                CO_g_per_kWh=float(d.get("CO_g_per_kWh", 0)),
-                HC_g_per_kWh=float(d.get("HC_g_per_kWh", 0)),
-                NOx_g_per_kWh=float(d.get("NOx_g_per_kWh", 0)),
-                PM_g_per_kWh=float(d.get("PM_g_per_kWh", 0)),
-                SOx_g_per_kWh=float(d.get("SOx_g_per_kWh", 0)),
+                stage=_text(d.get("stage")),
+                category=_text(d.get("category")),
+                power_range=_text(d.get("power_range")),
+                valid_as_of=_text(d.get("valid_as_of")),
+                CO_g_per_kWh=float(d["CO_g_per_kWh"]),
+                HC_g_per_kWh=float(d["HC_g_per_kWh"]),
+                NOx_g_per_kWh=float(d["NOx_g_per_kWh"]),
+                PM_g_per_kWh=float(d["PM_g_per_kWh"]),
+                SOx_g_per_kWh=float(d["SOx_g_per_kWh"]),
+                fuel=_text(d.get("fuel")),
+                FC_g_per_kWh=float(_text(d.get("FC_g_per_kWh")) or 0),
+                technology=_text(d.get("technology")),
+                source=_text(d.get("source")),
             )
             # Optionally, add validation here
             return obj

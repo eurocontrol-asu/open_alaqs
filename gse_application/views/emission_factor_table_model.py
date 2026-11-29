@@ -15,6 +15,10 @@ class EmissionFactorTableModel(QAbstractTableModel):
         "NOx_g_per_kWh",
         "PM_g_per_kWh",
         "SOx_g_per_kWh",
+        "fuel",
+        "FC_g_per_kWh",
+        "technology",
+        "source",
     ]
 
     def __init__(self, factors):
@@ -33,7 +37,7 @@ class EmissionFactorTableModel(QAbstractTableModel):
         factor = self.factors[index.row()]
         field = self.HEADERS[index.column()]
         if role == Qt.ItemDataRole.DisplayRole:
-            return str(getattr(factor, field))
+            return str(getattr(factor, field, ""))
         return NULL
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):

@@ -1,0 +1,359 @@
+"""GSE emission calculation, without Qt.
+
+Grams of one item of equipment in one operation (ICAO Doc 9889, 3rd
+edition 2023, Appendix 2 to Chapter 3, Eq. 3-A2-5):
+
+    grams = power [kW] x load factor x EF [g/kWh] x hours x count x DF
+
+The deterioration factor DF applies to CO, HC, NOx and PM10, not to SOx,
+which follows the fuel burnt and its sulphur content.
+
+OpenALAQS stores per category (gate type, aircraft group, arrival or
+departure) and class (GSE, GPU) a rate in g/h and a time in minutes, and
+computes the grams of an operation as rate x time / 60 (plugin:
+`GateEmissionCalculator`; standalone: `compute_gate_movements`).
+"""
+
+import math
+import re
+
+# Output column and emission factor field of each pollutant.
+POLLUTANT_FACTORS = (
+    ("co", "CO_g_per_kWh"),
+    ("hc", "HC_g_per_kWh"),
+    ("nox", "NOx_g_per_kWh"),
+    ("sox", "SOx_g_per_kWh"),
+    ("pm10", "PM_g_per_kWh"),
+)
+# Pollutants the deterioration factor applies to.
+DETERIORATING = ("co", "hc", "nox", "pm10")
+CLASSES = ("GSE", "GPU")
+
+FUEL_ALIASES = {"petrol": "Gasoline", "gasoline": "Gasoline", "diesel": "Diesel"}
+# Fuels with no exhaust at the gate.
+NO_EXHAUST = ("Electric",)
+
+# Decimals of the time written to default_gate_profiles; the rate is
+# derived from the time as written.
+TIME_DECIMALS = 2
+
+_RANGE_RE = re.compile(
+    r"^\s*(?:(?P<lo>\d+(?:\.\d+)?)\s*(?P<lo_op><=|<)\s*)?P"
+    r"(?:\s*(?P<hi_op><=|<)\s*(?P<hi>\d+(?:\.\d+)?))?\s*$"
+)
+
+
+def _number(value):
+    """A finite float, or None for anything else (text, NaN, infinity)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def normalise_fuel(fuel):
+    """'Diesel', 'Gasoline' (also for 'Petrol'), or the text as given."""
+    text = str(fuel or "").strip()
+    return FUEL_ALIASES.get(text.lower(), text)
+
+
+def parse_power_range(power_range):
+    """(lower, lower inclusive, upper, upper inclusive), None for an open
+    bound, or None if the text is not a range such as '75 <= P < 130',
+    '130 <= P <= 560', 'P < 8' or '560 < P'."""
+    match = _RANGE_RE.match(str(power_range or ""))
+    if not match or not (match.group("lo") or match.group("hi")):
+        return None
+    lo = float(match.group("lo")) if match.group("lo") else None
+    hi = float(match.group("hi")) if match.group("hi") else None
+    return lo, match.group("lo_op") == "<=", hi, match.group("hi_op") == "<="
+
+
+def in_power_range(power, power_range):
+    """Whether `power` lies in the range; False for a non-finite power."""
+    power = _number(power)
+    bounds = parse_power_range(power_range)
+    if power is None or bounds is None:
+        return False
+    lo, lo_incl, hi, hi_incl = bounds
+    if lo is not None and (power < lo or (power == lo and not lo_incl)):
+        return False
+    if hi is not None and (power > hi or (power == hi and not hi_incl)):
+        return False
+    return True
+
+
+def _as_dict(ef):
+    return ef.__dict__ if hasattr(ef, "__dict__") else dict(ef)
+
+
+def _has_fuel_column(ef_list):
+    return any((_as_dict(ef).get("fuel") or "").strip() for ef in ef_list)
+
+
+def _row_fuel(ef, fuel_column):
+    """Fuel a factor row applies to; None for any combustion fuel."""
+    if not fuel_column:
+        return None
+    return normalise_fuel(_as_dict(ef).get("fuel") or "Diesel")
+
+
+def emission_factor_row(ef_list, stage, power, fuel="Diesel"):
+    """The factor row for this stage, power and fuel, or None.
+
+    In a table with a fuel column, a row without a fuel is a diesel row.
+    A table without a fuel column (as shipped up to 5.4.4) applies to
+    every combustion fuel, as the application did before.
+    """
+    fuel = normalise_fuel(fuel)
+    fuel_column = _has_fuel_column(ef_list)
+    for ef in ef_list:
+        row_fuel = _row_fuel(ef, fuel_column)
+        ef = _as_dict(ef)
+        if (
+            ef.get("stage") == stage
+            and row_fuel in (None, fuel)
+            and in_power_range(power, ef.get("power_range", ""))
+        ):
+            return ef
+    return None
+
+
+def _overlap(a, b):
+    """Whether two parsed power ranges share at least one power."""
+    a_lo, a_lo_incl, a_hi, a_hi_incl = a
+    b_lo, b_lo_incl, b_hi, b_hi_incl = b
+    lo, lo_incl = max(
+        ((a_lo, a_lo_incl), (b_lo, b_lo_incl)),
+        key=lambda x: (-math.inf if x[0] is None else x[0], not x[1]),
+    )
+    hi, hi_incl = min(
+        ((a_hi, a_hi_incl), (b_hi, b_hi_incl)),
+        key=lambda x: (math.inf if x[0] is None else x[0], x[1]),
+    )
+    if lo is None or hi is None:
+        return True
+    return lo < hi or (lo == hi and lo_incl and hi_incl)
+
+
+def validate_factor_table(ef_list):
+    """Problems of an emission factor table, as text (empty if none).
+
+    Every row needs a readable power range and a finite, non-negative
+    value for each pollutant; two rows of the same stage and fuel must not
+    cover the same power.
+    """
+    problems = []
+    parsed = []
+    fuel_column = _has_fuel_column(ef_list)
+    for idx, ef in enumerate(ef_list, start=1):
+        row_fuel = _row_fuel(ef, fuel_column)
+        ef = _as_dict(ef)
+        label = (
+            f"row {idx} ({ef.get('stage')}, {row_fuel or 'any fuel'}, "
+            f"{ef.get('power_range')})"
+        )
+        bounds = parse_power_range(ef.get("power_range"))
+        if bounds is None:
+            problems.append(f"{label}: power range not readable")
+        for _, field in POLLUTANT_FACTORS:
+            value = _number(ef.get(field))
+            if value is None or value < 0:
+                problems.append(f"{label}: {field} missing or invalid")
+        if bounds is not None:
+            key = (ef.get("stage"), row_fuel)
+            for other_key, other_bounds, other_label in parsed:
+                if other_key == key and _overlap(bounds, other_bounds):
+                    problems.append(f"{label}: overlaps {other_label}")
+            parsed.append((key, bounds, label))
+    return problems
+
+
+def equipment_properties(gse_obj):
+    """Type, description, stage, fuel, power and load factor of an item."""
+    if isinstance(gse_obj, dict):
+        get = gse_obj.get
+    else:
+
+        def get(name, default=None):
+            return getattr(gse_obj, name, default)
+
+    return {
+        "type": get("type", "") or "",
+        "description": get("description", "") or "",
+        "stage": get("Stage", "") or "Stage IIIA",
+        "fuel": normalise_fuel(get("fuel", "Diesel") or "Diesel"),
+        "power": _number(get("power", 0)),
+        "load": _number(get("load", 0)),
+    }
+
+
+def assignment_problem(item, minutes, count, deterioration):
+    """Why an assignment cannot be calculated, or None."""
+    if item["power"] is None or item["power"] < 0:
+        return "power must be a number of 0 kW or more"
+    if item["load"] is None or not 0 <= item["load"] <= 1:
+        return "load factor must be between 0 and 1"
+    if minutes is None or minutes < 0:
+        return "time must be a number of 0 minutes or more"
+    if 0 < minutes and round(minutes, TIME_DECIMALS) == 0:
+        return f"time below {10**-TIME_DECIMALS} min cannot be stored"
+    if count is None or count < 1 or count != int(count):
+        return "count must be a whole number of 1 or more"
+    if deterioration is None or deterioration < 1:
+        return "deterioration factor must be 1 or more"
+    return None
+
+
+def grams_per_operation(item, ef_row, minutes, count=1, deterioration=1.0):
+    """Grams of each pollutant for `count` items running `minutes`."""
+    energy_kwh = item["power"] * item["load"] * minutes / 60.0 * count
+    grams = {}
+    for name, field in POLLUTANT_FACTORS:
+        value = float(ef_row[field]) * energy_kwh
+        if name in DETERIORATING:
+            value *= deterioration
+        grams[name] = value
+    return grams
+
+
+def _assignment_value(assign, name, default):
+    return _number(getattr(assign, name, default))
+
+
+def calculate(assignments, ef_list):
+    """Grams per operation per movement category and equipment class.
+
+    `assignments` maps 'ac_group/gate_type/A|D' to assignment objects
+    (assigned, gse_obj, time, count, deterioration_factor). Returns
+    (rows, problems): one row per (gate type, aircraft group, operation
+    type, GSE or GPU) with `time` the longest operating time in minutes
+    and the pollutants in grams per operation, and the list of the
+    assigned items that could not be calculated, each as
+    'category: item: reason'. Items of an electric fuel, with power or
+    load factor 0, or with time 0 emit nothing and are not problems.
+    """
+    rows = {}
+    problems = []
+    for movement_code, gse_list in assignments.items():
+        if not gse_list:
+            continue
+        ac_group, gate_type, op_type = movement_code.split("/")
+        for assign in gse_list:
+            if not getattr(assign, "assigned", False):
+                continue
+            gse_obj = getattr(assign, "gse_obj", None)
+            if gse_obj is None:
+                continue
+            item = equipment_properties(gse_obj)
+            minutes = _assignment_value(assign, "time", 0)
+            count = _assignment_value(assign, "count", 1)
+            deterioration = _assignment_value(assign, "deterioration_factor", 1.0)
+            label = f"{movement_code}: {item['description']}"
+            problem = assignment_problem(item, minutes, count, deterioration)
+            if problem:
+                problems.append(f"{label}: {problem}")
+                continue
+            if (
+                item["fuel"] in NO_EXHAUST
+                or item["power"] == 0
+                or item["load"] == 0
+                or minutes == 0
+            ):
+                continue
+            if item["fuel"] == "Hybrid":
+                problems.append(
+                    f"{label}: hybrid equipment is not supported; enter the "
+                    "engine as Diesel or Gasoline with its share of the time"
+                )
+                continue
+            ef_row = emission_factor_row(
+                ef_list, item["stage"], item["power"], item["fuel"]
+            )
+            if ef_row is None:
+                problems.append(
+                    f"{label}: no emission factor for {item['fuel']}, "
+                    f"{item['stage']}, {item['power']:g} kW"
+                )
+                continue
+            grams = grams_per_operation(
+                item, ef_row, minutes, int(count), deterioration
+            )
+            emis_type = "GPU" if item["type"] == "GPU" else "GSE"
+            key = (gate_type, ac_group, op_type, emis_type)
+            row = rows.setdefault(
+                key,
+                {
+                    "gate_type": gate_type,
+                    "ac_group": ac_group,
+                    "op_type": op_type,
+                    "emis_type": emis_type,
+                    "time": 0.0,
+                    **{name: 0.0 for name, _ in POLLUTANT_FACTORS},
+                },
+            )
+            row["time"] = max(row["time"], minutes)
+            for name in grams:
+                row[name] += grams[name]
+    return [rows[key] for key in sorted(rows)], problems
+
+
+def categories(codes):
+    """(gate type, aircraft group, operation) of 'ac_group/gate_type/A|D' codes."""
+    out = set()
+    for code in codes:
+        ac_group, gate_type, op_type = code.split("/")
+        out.add((gate_type, ac_group, op_type))
+    return out
+
+
+def gate_profile_rows(rows, source="GSE Application", scope=(), incomplete=()):
+    """`default_gate_profiles` rows from `calculate` rows.
+
+    The time is written with TIME_DECIMALS decimals and the rate derived
+    from the time as written (grams per operation / (time / 60)), so that
+    OpenALAQS gets back the grams per operation. For each category in
+    `scope` ((gate type, aircraft group, operation) tuples) without a
+    calculated row of a class, a zero row is added (time 0, rates 0): the
+    category was set to no equipment of that class, and the zero row
+    replaces any earlier profile. Rows of a category in `incomplete` say
+    so in their source.
+    """
+    by_key = {
+        (r["gate_type"], r["ac_group"], r["op_type"], r["emis_type"]): r for r in rows
+    }
+    for gate_type, ac_group, op_type in scope:
+        for emis_type in CLASSES:
+            by_key.setdefault(
+                (gate_type, ac_group, op_type, emis_type),
+                {
+                    "gate_type": gate_type,
+                    "ac_group": ac_group,
+                    "op_type": op_type,
+                    "emis_type": emis_type,
+                    "time": 0.0,
+                    **{name: 0.0 for name, _ in POLLUTANT_FACTORS},
+                },
+            )
+    out = []
+    for idx, key in enumerate(sorted(by_key), start=1):
+        entry = by_key[key]
+        time = round(entry["time"], TIME_DECIMALS)
+        row = {
+            "oid": idx,
+            "gate_type": entry["gate_type"],
+            "ac_group": entry["ac_group"],
+            "emis_type": entry["emis_type"],
+            "time_unit": "minutes",
+            "op_type": entry["op_type"],
+            "time": time,
+            "emis_unit": "grams/hour",
+        }
+        for name, _ in POLLUTANT_FACTORS:
+            row[name] = entry[name] / (time / 60.0) if time > 0 else 0.0
+        row["source"] = source
+        if key[:3] in incomplete:
+            row["source"] = f"{source} (incomplete: items left out)"
+        out.append(row)
+    return out

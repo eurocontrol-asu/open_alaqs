@@ -1,7 +1,7 @@
 import csv
-import re
 import sqlite3
 
+from model import emissions as gse_emissions
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
     QApplication,
@@ -16,17 +16,6 @@ from qgis.PyQt.QtWidgets import (
     QVBoxLayout,
 )
 
-# Output column and emission factor field of each pollutant.
-POLLUTANT_FACTORS = (
-    ("co", "CO_g_per_kWh"),
-    ("hc", "HC_g_per_kWh"),
-    ("nox", "NOx_g_per_kWh"),
-    ("sox", "SOx_g_per_kWh"),
-    ("pm10", "PM_g_per_kWh"),
-)
-# Decimals of the rates written to default_gate_profiles.
-RATE_DECIMALS = 4
-
 
 class EmissionsCalculatorDialog(QDialog):
     def __init__(
@@ -38,6 +27,7 @@ class EmissionsCalculatorDialog(QDialog):
         backend,
         path,
         parent=None,
+        scope=None,
     ):
         super().__init__(parent)
         self.setWindowTitle("Emissions Calculator")
@@ -47,6 +37,11 @@ class EmissionsCalculatorDialog(QDialog):
         self.movements_df = movements_df
         self.ef_list = ef_list
         self.emissions_output = []
+        self.missing_factors = []
+        # Movement codes ('ac_group/gate_type/A|D') whose profiles the
+        # export replaces: the codes edited in the movement editor, and in
+        # any case the codes with at least one assigned item.
+        self.scope = set(scope or ())
 
         # Get the type of backend to know how to solve the db
         self.backend = backend
@@ -208,10 +203,10 @@ class EmissionsCalculatorDialog(QDialog):
             if not emissions:
                 self.table_output.setRowCount(0)
                 self.table_output.setColumnCount(0)
-
-                # Change events for the exoport buttons to not be pressable
+                self.emissions_output = []
                 self.btn_export_csv.setEnabled(False)
                 self.btn_export_alaqs.setEnabled(False)
+                self._warn_missing_factors()
                 return
             headers = list(emissions[0].keys())
             self.table_output.setColumnCount(len(headers))
@@ -224,8 +219,7 @@ class EmissionsCalculatorDialog(QDialog):
                     )
             self.table_output.resizeColumnsToContents()
             self.emissions_output = emissions
-
-            # Change events for the export buttons to be pressable
+            self._warn_missing_factors()
             self.btn_export_csv.setEnabled(True)
             self.btn_export_alaqs.setEnabled(True)
 
@@ -234,128 +228,93 @@ class EmissionsCalculatorDialog(QDialog):
         finally:
             QApplication.restoreOverrideCursor()
 
-    def _equipment_properties(self, gse_obj):
-        """Type, stage, power and load factor of one item of equipment."""
-        if isinstance(gse_obj, dict):
-            get = gse_obj.get
-        else:
+    def _problem_text(self):
+        missing = getattr(self, "missing_factors", [])
+        shown = missing[:30]
+        more = f"\n... and {len(missing) - 30} more" if len(missing) > 30 else ""
+        return "\n".join(shown) + more
 
-            def get(name, default=None):
-                return getattr(gse_obj, name, default)
+    def _warn_missing_factors(self):
+        if getattr(self, "missing_factors", []):
+            QMessageBox.warning(
+                self,
+                "Items left out",
+                "These assigned items cannot be calculated and are left out of "
+                "the emissions:\n\n" + self._problem_text(),
+            )
 
-        return {
-            "type": get("type", "") or "",
-            "stage": get("Stage", "") or "Stage IIIA",
-            "power": float(get("power", 0) or 0),
-            "load": float(get("load", 1.0) or 1.0),
-        }
+    def _confirm_incomplete_export(self):
+        """True if nothing was left out, or the user exports anyway."""
+        if not getattr(self, "missing_factors", []):
+            return True
+        reply = QMessageBox.question(
+            self,
+            "Export incomplete emissions?",
+            "These assigned items cannot be calculated:\n\n"
+            + self._problem_text()
+            + "\n\nThe emissions of their movement categories would be too "
+            "low. Export anyway? The exported rows of these categories are "
+            "marked as incomplete in their source.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return reply == QMessageBox.StandardButton.Yes
 
-    def _emission_factor_row(self, stage, power):
-        for ef in self.ef_list:
-            ef = ef.__dict__ if hasattr(ef, "__dict__") else dict(ef)
-            if ef.get("stage") == stage and self.in_power_range(
-                power, ef.get("power_range", "")
-            ):
-                return ef
-        return None
+    def _emission_factor_row(self, stage, power, fuel="Diesel"):
+        return gse_emissions.emission_factor_row(self.ef_list, stage, power, fuel)
+
+    def in_power_range(self, power, power_range_str):
+        return gse_emissions.in_power_range(power, power_range_str)
 
     def calculate_emissions_from_assignments(self):
         """Grams per operation for each movement category and equipment class.
 
-        Returns one dict per (gate type, aircraft group, arrival or
-        departure, GSE or GPU), the key of a row of
-        `default_gate_profiles`. `time` is the longest operating time of
-        the items in minutes; the pollutants are the grams emitted by all
-        the items in one operation:
-
-            grams = g/kWh x power x load factor x hours x count x deterioration
+        See `model.emissions.calculate`. The assigned items that cannot be
+        calculated are kept in `self.missing_factors`. An emission factor
+        table with problems stops the calculation.
         """
-        rows = {}
-        for movement_code, gse_list in self.assignments.items():
-            if not gse_list:
-                continue
-            ac_group, gate_type, op_type = movement_code.split("/")
-            for assign in gse_list:
-                if not getattr(assign, "assigned", False):
-                    continue
-                gse_obj = getattr(assign, "gse_obj", None)
-                if gse_obj is None:
-                    continue
-                item = self._equipment_properties(gse_obj)
-                minutes = float(getattr(assign, "time", 0) or 0)
-                if minutes <= 0:
-                    continue
-                ef_row = self._emission_factor_row(item["stage"], item["power"])
-                if ef_row is None:
-                    continue  # no emission factor for this stage and power
-                energy_kwh = (
-                    item["power"]
-                    * item["load"]
-                    * minutes
-                    / 60.0
-                    * int(getattr(assign, "count", 1))
-                    * float(getattr(assign, "deterioration_factor", 1.0))
-                )
-                emis_type = "GPU" if item["type"] == "GPU" else "GSE"
-                key = (gate_type, ac_group, op_type, emis_type)
-                row = rows.setdefault(
-                    key,
-                    {
-                        "gate_type": gate_type,
-                        "ac_group": ac_group,
-                        "op_type": op_type,
-                        "emis_type": emis_type,
-                        "time": 0.0,
-                        **{name: 0.0 for name, _ in POLLUTANT_FACTORS},
-                    },
-                )
-                row["time"] = max(row["time"], minutes)
-                for name, factor in POLLUTANT_FACTORS:
-                    row[name] += float(ef_row.get(factor, 0) or 0) * energy_kwh
-        return [rows[key] for key in sorted(rows)]
+        problems = gse_emissions.validate_factor_table(self.ef_list)
+        if problems:
+            raise ValueError(
+                "The emission factor table cannot be used:\n" + "\n".join(problems)
+            )
+        rows, self.missing_factors = gse_emissions.calculate(
+            self.assignments, self.ef_list
+        )
+        return rows
 
-    def in_power_range(self, power, power_range_str):
-        # Example: '75 <= P < 130'
-        match = re.match(r"(\d+)\s*<=\s*P\s*<\s*(\d+)", power_range_str)
-        if match:
-            low, high = float(match.group(1)), float(match.group(2))
-            return low <= power < high
-        match = re.match(r"(\d+)\s*<=\s*P\s*<=\s*(\d+)", power_range_str)
-        if match:
-            low, high = float(match.group(1)), float(match.group(2))
-            return low <= power <= high
-        return False
+    def replacement_scope(self):
+        """(gate type, aircraft group, operation) of the categories the
+        export replaces: the codes in `self.scope` and the codes with at
+        least one assigned item."""
+        codes = set(self.scope)
+        for code, assigns in (self.assignments or {}).items():
+            if any(getattr(a, "assigned", False) for a in assigns or ()):
+                codes.add(code)
+        return gse_emissions.categories(codes)
+
+    def incomplete_categories(self):
+        codes = {p.split(": ", 1)[0] for p in getattr(self, "missing_factors", [])}
+        return gse_emissions.categories(codes)
 
     def reconfigure_emissions_table(self):
-        """The rows of `default_gate_profiles`, one per category and class.
+        """The rows of `default_gate_profiles` for the categories in scope.
 
-        OpenALAQS stores a rate and a time and computes the grams of an
-        operation as rate x time / 60. The rate written is therefore the
-        grams per operation divided by the operating time, so that
-        OpenALAQS gets back the grams per operation computed here.
+        One row per category and class (GSE, GPU); a class with nothing
+        emitting gets a zero row, so that the export replaces its earlier
+        profile. OpenALAQS computes the grams of an operation as
+        rate x time / 60 (see `model.emissions.gate_profile_rows`).
         """
         try:
-            reconfigured_emissions = []
-            for idx, entry in enumerate(self.calculate_emissions_from_assignments()):
-                hours = entry["time"] / 60.0
-                row = {
-                    "oid": idx + 1,
-                    "gate_type": entry["gate_type"],
-                    "ac_group": entry["ac_group"],
-                    "emis_type": entry["emis_type"],
-                    "time_unit": "minutes",
-                    "op_type": entry["op_type"],
-                    "time": round(entry["time"], 2),
-                    "emis_unit": "grams/hour",
-                }
-                for name, _ in POLLUTANT_FACTORS:
-                    row[name] = round(entry[name] / hours, RATE_DECIMALS)
-                row["source"] = "GSE Application"
-                reconfigured_emissions.append(row)
-            return reconfigured_emissions
-
+            rows = self.calculate_emissions_from_assignments()
+            return gse_emissions.gate_profile_rows(
+                rows,
+                scope=self.replacement_scope(),
+                incomplete=self.incomplete_categories(),
+            )
         except Exception as e:
-            QMessageBox.critical(self, "Converting to OpenALAQS Format Failed", str(e))
+            QMessageBox.critical(self, "Calculation Failed", str(e))
+            return []
 
     def export_emissions_table_alaqs(self):
         # Export to OpenALAQS format only if the database imported is in that format
@@ -369,7 +328,7 @@ class EmissionsCalculatorDialog(QDialog):
             try:
                 # Get the emissions data in OpenALAQS format
                 emissions = self.reconfigure_emissions_table()
-                if not emissions:
+                if not emissions or not self._confirm_incomplete_export():
                     self.export_completed = False
                     return
 
@@ -399,19 +358,18 @@ class EmissionsCalculatorDialog(QDialog):
                 """
                 )
 
-                # Replace only the rows calculated here; the profiles of
-                # the other categories stay as they are.
-                for entry in emissions:
+                # Replace the GSE and GPU rows of the categories in scope
+                # (a category set to no emitting equipment gets zero rows);
+                # the profiles of the other categories stay as they are.
+                categories = {
+                    (e["gate_type"], e["ac_group"], e["op_type"]) for e in emissions
+                }
+                for gate_type, ac_group, op_type in sorted(categories):
                     cursor.execute(
                         "DELETE FROM default_gate_profiles WHERE lower(gate_type) = ? "
-                        "AND lower(ac_group) = ? AND lower(emis_type) = ? "
-                        "AND lower(op_type) = ?",
-                        (
-                            entry["gate_type"].lower(),
-                            entry["ac_group"].lower(),
-                            entry["emis_type"].lower(),
-                            entry["op_type"].lower(),
-                        ),
+                        "AND lower(ac_group) = ? AND lower(op_type) = ? "
+                        "AND upper(emis_type) IN ('GSE', 'GPU')",
+                        (gate_type.lower(), ac_group.lower(), op_type.lower()),
                     )
 
                 # Get the current max oid in the table
@@ -466,6 +424,9 @@ class EmissionsCalculatorDialog(QDialog):
                 self.export_completed = False
 
     def export_emissions_table_csv(self):
+        if not self._confirm_incomplete_export():
+            self.export_completed = False
+            return
         filename, _ = QFileDialog.getSaveFileName(
             self, "Export Emissions Table", "", "CSV Files (*.csv)"
         )

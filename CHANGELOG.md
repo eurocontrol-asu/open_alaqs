@@ -25,9 +25,55 @@ ISO 8601.
   fallback match). The
   dialog states the units under the output table. Profiles written by earlier
   versions of the application should be recalculated.
+- GSE application, export to `default_gate_profiles`: the export replaces the
+  GSE and the GPU row of every category edited in the Assign GSE window or with
+  at least one assigned item, and writes a zero row (time 0, rates 0) for a
+  class with nothing emitting, so that a category set to time 0, to electric
+  equipment or to nothing assigned, or a category exported with GSE only, does
+  not keep an earlier profile. Categories not edited keep their profiles.
+- GSE application, Emissions Calculator: assigned items without an emission
+  factor for their stage and power were left out without a message. Such
+  items, and items with invalid input (power not a number or negative, load
+  factor outside 0 to 1, time negative or too short to store, count not a
+  whole number of 1 or more, deterioration factor below 1), are now listed
+  and stop both exports unless the user confirms; the rows of the affected
+  categories then say "incomplete" in their `source`. Hybrid equipment is
+  reported as not supported.
+- GSE application: the stored rate was derived from the time before rounding
+  it to 2 decimals, so OpenALAQS computed slightly other grams (1.234 min at
+  100 g/h: 2.05 g instead of 2.06 g; 0.004 min: 0 g). The rate is now derived
+  from the stored time, unrounded, and a time below 0.01 min is rejected.
+- GSE application: the deterioration factor multiplied SOx too; SOx follows
+  the fuel burnt and its sulphur content, so the factor now applies to CO, HC,
+  NOx and PM10 only.
+- GSE application: an emission factor table with an unreadable power range,
+  a pollutant value missing, not a number or negative, or two rows of the same
+  stage and fuel covering the same power now stops the calculation with a list
+  of the rows; missing pollutant columns were read as 0. The lookup takes the
+  item's fuel when the table has a `fuel` column (a row without a fuel is a
+  diesel row); a table without one, as shipped, applies to every combustion
+  fuel, as before. The movement editor's count starts at 1 (untick "Assigned"
+  for none), the deterioration factor at 1, and new assignments take the
+  item's own time and deterioration factor. The aircraft groups come from the
+  study's `default_aircraft` when it has one; the application's
+  `default_aircraft.csv` now carries the 1972 types of the plugin template
+  (711 before, same groups), and movements of unknown types are listed. The
+  placeholder equipment row "GPU, Description" is removed from
+  `default_gse.csv`. The GSE table refused a deterioration factor above 1.0
+  and the fuel `Petrol` of the shipped list; in Modify mode, items added to
+  the list since the last assignment were left out unless no item of their
+  type (GPU or GSE) was assigned. Two unused modules that could not be
+  imported were removed.
 - GSE application: the test database `gse_application/tests/example_db.alaqs`
   had no `gate_emissions_code` column, so the application refused its movements
   ("missing columns"); a gate type also ended with a line break.
+
+### Tests
+
+- New: `test_gse_application_gate_profiles` (export through the dialog,
+  emissions computed by the plugin) and `test_gse_application_export`
+  (export scope and zero rows, the export guard, rounding, input and factor
+  table validation, deterioration and SOx, the movement editor).
 
 ## [5.4.4] - 2026-11-24
 
