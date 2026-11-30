@@ -293,6 +293,13 @@ class EmissionsCalculatorDialog(QDialog):
             and gse_profiles.key(r)[2] in gse_emissions.CLASSES
         ]
 
+    @staticmethod
+    def _row_set(rows):
+        return sorted(
+            tuple("" if r[c] is None else str(r[c]) for c in gse_profiles.COLUMNS)
+            for r in rows
+        )
+
     def replacement_notes(self, existing, emissions):
         """Replacements that need the user's confirmation, as text: rows
         of the user's own (not shipped, not exported by the application)
@@ -307,11 +314,15 @@ class EmissionsCalculatorDialog(QDialog):
             before = gse_profiles.grams(old, "nox")
             after = gse_profiles.grams(entry, "nox") if entry else 0.0
             change = f"NOx {before:.3g} g -> {after:.3g} g per operation"
+            had = any(gse_profiles.grams(old, p) > 0 for p in gse_profiles.POLLUTANTS)
+            has = entry is not None and any(
+                gse_profiles.grams(entry, p) > 0 for p in gse_profiles.POLLUTANTS
+            )
             if gse_profiles.origin(old, shipped) == "user":
                 notes.append(
                     f"{label}: your row (source '{old['source']}') replaced, {change}"
                 )
-            elif before > 0 and after == 0:
+            elif had and not has:
                 notes.append(f"{label}: emissions set to zero, {change}")
         return notes
 
@@ -407,6 +418,7 @@ class EmissionsCalculatorDialog(QDialog):
                 "Either import a valid .alaqs file or save as .csv",
             )
         else:
+            conn = None
             try:
                 # Get the emissions data in OpenALAQS format
                 emissions = self.reconfigure_emissions_table()
@@ -447,16 +459,41 @@ class EmissionsCalculatorDialog(QDialog):
                     (e["gate_type"], e["ac_group"], e["op_type"]) for e in emissions
                 }
                 existing = self._existing_rows(cursor, categories)
+                conn.commit()
+                conn.close()
                 if not self._confirm_replacement(existing, emissions):
+                    self.export_completed = False
+                    return
+
+                # Write in one transaction that holds the write lock, and only
+                # if the rows confirmed are still the rows of the study.
+                conn = sqlite3.connect(self.path, isolation_level=None)
+                cursor = conn.cursor()
+                cursor.execute("BEGIN IMMEDIATE")
+                if self._row_set(self._existing_rows(cursor, categories)) != (
+                    self._row_set(existing)
+                ):
+                    cursor.execute("ROLLBACK")
                     conn.close()
+                    QMessageBox.warning(
+                        self,
+                        "Study changed",
+                        "The gate profiles of the study changed while the update "
+                        "was being confirmed. Nothing was written; update again.",
+                    )
                     self.export_completed = False
                     return
                 for gate_type, ac_group, op_type in sorted(categories):
                     cursor.execute(
-                        "DELETE FROM default_gate_profiles WHERE lower(gate_type) = ? "
-                        "AND lower(ac_group) = ? AND lower(op_type) = ? "
-                        "AND upper(emis_type) IN ('GSE', 'GPU')",
-                        (gate_type.lower(), ac_group.lower(), op_type.lower()),
+                        "DELETE FROM default_gate_profiles "
+                        "WHERE lower(trim(gate_type)) = ? "
+                        "AND lower(trim(ac_group)) = ? AND lower(trim(op_type)) = ? "
+                        "AND upper(trim(emis_type)) IN ('GSE', 'GPU')",
+                        (
+                            gate_type.strip().lower(),
+                            ac_group.strip().lower(),
+                            op_type.strip().lower(),
+                        ),
                     )
 
                 # Get the current max oid in the table
@@ -495,7 +532,7 @@ class EmissionsCalculatorDialog(QDialog):
                         ),
                     )
 
-                conn.commit()
+                cursor.execute("COMMIT")
                 conn.close()
                 QMessageBox.information(
                     self,
@@ -507,6 +544,12 @@ class EmissionsCalculatorDialog(QDialog):
                 self.close()  # Close the window
 
             except Exception as e:
+                if conn is not None:
+                    # Closing without COMMIT rolls back and releases the lock.
+                    try:
+                        conn.close()
+                    except sqlite3.Error:
+                        pass
                 QMessageBox.critical(self, "Update Failed", str(e))
                 self.export_completed = False
 

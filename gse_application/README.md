@@ -110,10 +110,11 @@ Below are short descriptions for each main tab/section in the application and wh
 2. **Confirmation.** The application asks before it writes (default answer: No) when:
    - an assigned item cannot be calculated (no emission factor, invalid input, hybrid fuel); the rows of its category are then written with `source` "GSE Application (incomplete: items left out)";
    - it would replace a row of your own: one that is neither a shipped default (compared on its whole content, so a shipped row you edited counts as yours) nor written by the application;
-   - it would set a row with emissions to zero.
+   - it would set a row with emissions (of any pollutant) to zero.
 
-   The message lists these rows with their NOx per operation before and after. Replacing shipped rows or rows written by the application with non-zero rows asks nothing.
-3. **Afterwards.** Run the emissions inventory again: OpenALAQS reads the table when it calculates.
+   The message lists these rows with their NOx per operation before and after. Replacing shipped rows or rows written by the application with non-zero rows asks nothing. A row counts as written by the application when its `source` starts with "GSE Application"; a row the application wrote and you then edited by hand, keeping that source, is not recognised as yours.
+3. **Writing.** After the confirmation the application takes the study's write lock and reads the rows again; if they changed in the meantime (another program wrote to the study), it writes nothing and asks you to update again. Rows of the same category and class are replaced whatever their spacing or case (` remote `, `Remote`), duplicates included.
+4. **Afterwards.** Run the emissions inventory again: OpenALAQS reads the table when it calculates.
 
 The CSV export writes the same rows to a file; it asks only about items that cannot be calculated.
 
