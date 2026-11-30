@@ -47,12 +47,13 @@ equal the CSV. The test fixtures under `tests/data` and the standalone
 validation databases keep the profiles they were made with.
 
 Rates are written with 10 significant digits and derived from the time as
-stored, so OpenALAQS gets back the computed grams. `--sensitivity` prints
-the sensitivity table of the documentation instead.
+stored, so OpenALAQS gets back the computed grams. `--sensitivity` and
+`--fuel-check` print the sensitivity table and the fuel and CO2 check of the
+documentation instead.
 
 Then update the tables of
 [Ground support equipment](../../../documents/methods/GROUND_SUPPORT_EQUIPMENT.md)
-(result per turnaround, turnarounds, sensitivity) and run
+(result per turnaround, turnarounds, sensitivity, fuel and CO2 check) and run
 `tests/test_gse_application_default_data.py`, which checks that the
 shipped table is the builder's output.
 

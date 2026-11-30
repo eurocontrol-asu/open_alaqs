@@ -306,6 +306,21 @@ def grams_per_operation(item, ef_row, minutes, count=1, deterioration=1.0):
     return grams
 
 
+# ICAO Doc 9889 (3rd ed., 2023), Table 3-A2-5: CO2 per kg of fuel.
+CO2_G_PER_KG = {"Diesel": 3160.0, "Gasoline": 3197.0}
+
+
+def fuel_kg_per_operation(item, ef_row, minutes, count=1):
+    """Fuel burnt in kg: energy x fuel consumption of the factor row x the
+    transient adjustment for fuel (the one SOx takes). None if the row has
+    no fuel consumption (tables before the Guidebook factors)."""
+    fc = _number(_as_dict(ef_row).get("FC_g_per_kWh"))
+    if fc is None:
+        return None
+    energy_kwh = item["power"] * item["load"] * minutes / 60.0 * count
+    return energy_kwh * fc * transient_factors(ef_row, item["load"])["sox"] / 1000.0
+
+
 def _assignment_value(assign, name, default):
     return _number(getattr(assign, name, default))
 
@@ -317,7 +332,9 @@ def calculate(assignments, ef_list):
     (assigned, gse_obj, time, count, deterioration_factor). Returns
     (rows, problems): one row per (gate type, aircraft group, operation
     type, GSE or GPU) with `time` the longest operating time in minutes
-    and the pollutants in grams per operation, and the list of the
+    and the pollutants in grams per operation (plus, as a diagnostic,
+    `fuel_kg` and `co2_kg`, None when a factor row has no fuel
+    consumption), and the list of the
     assigned items that could not be calculated, each as
     'category: item: reason'. Items of an electric fuel, with power or
     load factor 0, or with time 0 emit nothing and are not problems.
@@ -393,11 +410,25 @@ def calculate(assignments, ef_list):
                     "emis_type": emis_type,
                     "time": 0.0,
                     **{name: 0.0 for name, _ in POLLUTANT_FACTORS},
+                    "fuel_kg": 0.0,
+                    "co2_kg": 0.0,
                 },
             )
             row["time"] = max(row["time"], minutes)
             for name in grams:
                 row[name] += grams[name]
+            # Diagnostic only (not written to default_gate_profiles): None
+            # as soon as one item has no fuel consumption or CO2 factor.
+            fuel = fuel_kg_per_operation(item, ef_row, minutes, int(count))
+            co2 = CO2_G_PER_KG.get(item["fuel"])
+            if fuel is None or row["fuel_kg"] is None:
+                row["fuel_kg"] = None
+            else:
+                row["fuel_kg"] += fuel
+            if fuel is None or co2 is None or row["co2_kg"] is None:
+                row["co2_kg"] = None
+            else:
+                row["co2_kg"] += fuel * co2 / 1000.0
     return [rows[key] for key in sorted(rows)], problems
 
 

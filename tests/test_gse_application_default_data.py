@@ -554,3 +554,112 @@ def test_backup_names_do_not_collide(tmp_path):
     _, first = apply.apply(study, apply.PROFILE_SETS["legacy"])
     _, second = apply.apply(study, apply.PROFILE_SETS["default"])
     assert first != second and first.is_file() and second.is_file()
+
+
+def _icao_row():
+    """A factor row with the ICAO examples' 6.0 g NOx/kWh and no
+    transient adjustment (no technology), so Eq. 3-A2-5 applies as printed."""
+    return {
+        "stage": "Stage I",
+        "power_range": "0 <= P",
+        "fuel": "Diesel",
+        "CO_g_per_kWh": 0.0,
+        "HC_g_per_kWh": 0.0,
+        "NOx_g_per_kWh": 6.0,
+        "PM_g_per_kWh": 0.0,
+        "SOx_g_per_kWh": 0.0,
+    }
+
+
+def test_icao_9889_example_2_17_advanced_approach():
+    """Doc 9889 (3rd ed.), Appendix 2 to Chapter 3, 2.17: passenger stairs,
+    95 kW, load 0.25, 6.0 g NOx/kWh, 3 500 h, deterioration 3 %:
+    513 712.5 g NOx as printed."""
+    item = emissions.equipment_properties(
+        {
+            "type": "GSE",
+            "power": 95.0,
+            "load": 0.25,
+            "fuel": "Diesel",
+            "Stage": "Stage I",
+        }
+    )
+    grams = emissions.grams_per_operation(item, _icao_row(), 3500 * 60, 1, 1.03)
+    assert grams["nox"] == pytest.approx(513712.5)
+
+
+def test_icao_9889_example_2_20_sophisticated_approach():
+    """2.20: stairs, 45 kW, load 0.25, 6.0 g/kWh, deterioration 3 %, 10 min
+    at arrival. The formula gives 11.5875 g; ICAO prints 11.61 g."""
+    item = emissions.equipment_properties(
+        {
+            "type": "GSE",
+            "power": 45.0,
+            "load": 0.25,
+            "fuel": "Diesel",
+            "Stage": "Stage I",
+        }
+    )
+    grams = emissions.grams_per_operation(item, _icao_row(), 10.0, 1, 1.03)
+    assert grams["nox"] == pytest.approx(11.5875)
+    assert round(grams["nox"], 1) == round(11.61, 1)
+
+
+def test_fuel_and_co2_of_one_item_by_hand():
+    """100 kW Stage IIIA diesel, load 0.3, two units for 30 min: 30 kWh x
+    FC 255 g/kWh x Table 3-14 FC factor 1.095 (load 0.25 to 0.45) =
+    8.37675 kg fuel; CO2 3.16 kg/kg (ICAO Table 3-A2-5)."""
+    factors = _read(DATA / "default_emission_factors.csv")
+
+    class A:
+        assigned = True
+        time = 30.0
+        count = 2
+        deterioration_factor = 1.0
+        gse_obj = {
+            "type": "GSE",
+            "description": "x",
+            "power": 100.0,
+            "load": 0.3,
+            "fuel": "Diesel",
+            "Stage": "Stage IIIA",
+        }
+
+    rows, problems = emissions.calculate({"JET SMALL/REMOTE/D": [A()]}, factors)
+    assert problems == []
+    assert rows[0]["fuel_kg"] == pytest.approx(30 * 255 * 1.095 / 1000)
+    assert rows[0]["co2_kg"] == pytest.approx(30 * 255 * 1.095 / 1000 * 3.16)
+
+
+def test_no_fuel_without_fuel_consumption():
+    class A:
+        assigned = True
+        time = 30.0
+        count = 1
+        deterioration_factor = 1.0
+        gse_obj = {
+            "type": "GSE",
+            "description": "x",
+            "power": 50.0,
+            "load": 0.25,
+            "fuel": "Diesel",
+            "Stage": "Stage I",
+        }
+
+    rows, _ = emissions.calculate({"JET SMALL/REMOTE/D": [A()]}, [_icao_row()])
+    assert rows[0]["fuel_kg"] is None and rows[0]["co2_kg"] is None
+
+
+def test_documented_fuel_check_is_the_builder_output():
+    builder = _load(DATA / "build_default_gate_profiles.py", "build_profiles_fuel")
+    doc = (REPO / "documents" / "methods" / "GROUND_SUPPORT_EQUIPMENT.md").read_text()
+    table = builder.fuel_check()
+    assert table in doc
+    # The reviewer's independent recomputation (2026-11-30): fuel per
+    # turnaround 10.523, 13.400, 22.010 and 27.259 kg.
+    assert [line.split("|")[2].strip() for line in table.splitlines()[2:]] == [
+        "10.5",
+        "13.4",
+        "22.0",
+        "27.3",
+    ]
