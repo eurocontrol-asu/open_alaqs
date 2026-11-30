@@ -14,6 +14,8 @@ import datetime as dt
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import metar_to_alaqs_meteo as M  # noqa: E402
@@ -149,3 +151,66 @@ def test_unknown_day_night_mode_is_rejected():
         M._per_row_l_and_mh(
             _row(dt.datetime(2025, 7, 15, 11)), LAT, LON, None, day_night="noon"
         )
+
+
+def _synthetic_sun(monkeypatch, up_from, up_to):
+    """Sun above the horizon from up_from to up_to (datetimes) only."""
+
+    def elev(t, lat, lon):
+        return 10.0 if up_from < t < up_to else -10.0
+
+    monkeypatch.setattr(M, "solar_elevation_deg", elev)
+
+
+_D = dt.datetime(2025, 6, 1)
+
+
+def _at(h, m=0):
+    return _D + dt.timedelta(hours=h, minutes=m)
+
+
+@pytest.mark.parametrize(
+    "mid, expected",
+    [
+        ((10, 30), "night"),  # 30 min after sunrise
+        ((11, 0), "night"),  # 60 min after sunrise
+        ((11, 30), "transition"),  # 90 after sunrise, 150 before sunset
+        ((12, 30), "transition"),  # 150 after sunrise, 90 before sunset
+        ((13, 30), "night"),  # 30 before sunset
+    ],
+)
+def test_short_day_four_hours(monkeypatch, mid, expected):
+    """A 4-hour day (high latitude in winter): night and transition overlap
+    from both ends; the nearest crossing decides, so an hour within the
+    window of either sunrise or sunset is night."""
+    _synthetic_sun(monkeypatch, _at(10), _at(14))
+    assert M.pasquill_period(_at(*mid), 70.0, 20.0) == expected
+
+
+@pytest.mark.parametrize("mid", [(10, 30), (11, 0), (11, 30)])
+def test_day_shorter_than_two_windows_is_night_throughout(monkeypatch, mid):
+    """A 1.5-hour day: every hour is within an hour of sunrise or sunset."""
+    _synthetic_sun(monkeypatch, _at(10, 15), _at(11, 45))
+    assert M.pasquill_period(_at(*mid), 70.0, 20.0) == "night"
+
+
+@pytest.mark.parametrize(
+    "mid, expected",
+    [
+        ((22, 0), "transition"),  # 90 before sunset
+        ((22, 45), "night"),  # 45 before sunset
+        ((23, 45), "night"),  # sun down
+        ((24, 30), "night"),  # 30 after sunrise
+        ((25, 30), "transition"),  # 90 after sunrise
+        ((26, 30), "day"),  # 150 after sunrise
+    ],
+)
+def test_short_night_half_an_hour(monkeypatch, mid, expected):
+    """A 30-minute night (high latitude in summer): night still covers an
+    hour either side of it, then a transition hour."""
+
+    def elev(t, lat, lon):
+        return -10.0 if _at(23, 30) < t < _at(24) else 10.0
+
+    monkeypatch.setattr(M, "solar_elevation_deg", elev)
+    assert M.pasquill_period(_at(*mid), 70.0, 20.0) == expected

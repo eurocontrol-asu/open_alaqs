@@ -440,3 +440,142 @@ def test_mps_speed_is_spread_by_half_a_metre_per_second():
     spd = [w["ua"] for w in M.austal_wind_rows(rows)]
     assert max(spd) <= 5.5 + 0.05 and min(spd) >= 4.5 - 0.05
     assert max(spd) - min(spd) > 0.7  # wider than the half-knot spread
+
+
+# --- gap hours whose direction is drawn (pre-push review of v13) ----------
+
+
+def test_gap_between_calms_gets_the_class_values_of_a_gap_hour():
+    # Night at Rotterdam: calm, no report, calm. The gap hour becomes a calm
+    # with a drawn direction but keeps the L and MH of its interpolated class
+    # (the restoration was skipped when its source became calm_drawn).
+    spec = [(0.0, None), (None, None), (0.0, None)]
+    out = M.austal_wind_rows(_rows(spec), lat=51.9, lon=4.4)
+    assert out[1]["source"] == "gap_interpolated"
+    pg = out[1]["pg"]
+    assert pg == out[0]["pg"] and pg in "EF"  # stable night class
+    assert out[1]["L"] == M.PG_TO_L[pg] and out[1]["MH"] == M.PG_TO_MH[pg]
+
+
+def test_gap_hour_mixing_height_is_capped():
+    spec = [(0.0, None), (None, None), (0.0, None)]
+    out = M.austal_wind_rows(_rows(spec), lat=51.9, lon=4.4, mixing_height_cap_m=80.0)
+    assert out[1]["MH"] == 80.0
+
+
+def test_gap_hour_without_coordinates_is_neutral():
+    spec = [(0.0, None), (None, None), (0.0, None)]
+    out = M.austal_wind_rows(_rows(spec))
+    assert out[1]["source"] == "gap_interpolated"
+    assert out[1]["L"] == M._OBUKHOV_NEUTRAL_M
+    assert out[1]["MH"] == M._DEFAULT_MIXING_HEIGHT_M
+
+
+def test_gap_between_light_variable_hours():
+    # VRB02KT is a light variable wind (no direction); a 1-hour gap between
+    # two of them is a gap hour without a direction, drawn like a calm.
+    u2 = M.wind_kt_to_ms(2.0)
+    spec = [(u2, None), (None, None), (u2, None)]
+    out = M.austal_wind_rows(_rows(spec), lat=51.9, lon=4.4)
+    assert out[1]["source"] == "gap_interpolated"
+    assert 1 <= out[1]["ra"] <= 360 and out[1]["L"] == M.PG_TO_L[out[1]["pg"]]
+
+
+@pytest.mark.parametrize(
+    "group",
+    ["37005KT", "99905KT", "40010MPS", "36099KT", "180300KT", "VRB300KT"],
+)
+def test_wind_group_out_of_range_is_no_wind(group):
+    """A direction above 360 or a speed above 250 kt makes the whole wind
+    group unknown: no speed (not a variable wind) and no direction. 370 was
+    read as 10 deg before. 36099KT is 99 kt, a valid speed: kept."""
+    o = M.parse_metar(f"EHRD 061800Z {group} 9999 05/M02 Q1012", dt.date(2023, 8, 6))
+    if group == "36099KT":
+        assert o.wind_dir_deg == 0.0 and o.wind_speed_kt == 99.0
+    else:
+        assert o.wind_speed_kt is None and o.wind_dir_deg is None
+    assert o.temp_c == 5.0  # the rest of the report is kept
+
+
+def test_north_is_zero_and_360_is_a_direction():
+    o = M.parse_metar("EHRD 061800Z 36010KT 9999 05/M02 Q1012", dt.date(2023, 8, 6))
+    assert o.wind_dir_deg == 0.0 and o.wind_speed_kt == 10.0
+
+
+def test_malformed_wind_group_is_not_read():
+    """Groups that do not match DDDff(Gff)unit leave the report without wind."""
+    for group in ("2701KT", "27005", "27005KTS", "27O05KT", "27005MS"):
+        o = M.parse_metar(
+            f"EHRD 061800Z {group} 9999 05/M02 Q1012", dt.date(2023, 8, 6)
+        )
+        assert o.wind_speed_kt is None and o.wind_dir_deg is None, group
+
+
+def test_mixed_units_in_one_hour():
+    """Reports of one hour in KT and MPS are converted before averaging; the
+    spreading uses the coarser step (1 m/s)."""
+    obs = [
+        M.parse_metar_with_timestamp(
+            dt.datetime(2023, 8, 6, 18, 0, tzinfo=dt.timezone.utc),
+            "UUEE 061800Z 27010KT 9999 05/M02 Q1012",
+        ),
+        M.parse_metar_with_timestamp(
+            dt.datetime(2023, 8, 6, 18, 30, tzinfo=dt.timezone.utc),
+            "UUEE 061830Z 27005MPS 9999 05/M02 Q1012",
+        ),
+    ]
+    (row,) = list(
+        M.hourly_average(obs, dt.datetime(2023, 8, 6, 18), dt.datetime(2023, 8, 6, 18))
+    )
+    assert row["wind_speed_ms"] == pytest.approx((10 * 0.514444 + 5.0) / 2, abs=1e-3)
+    assert row["_wind_step_kt"] == pytest.approx(1.0 / 0.514444)
+
+
+def test_iem_code_with_a_misfiled_report_is_not_learned(tmp_path):
+    """A multi-station download in which one row of ANC carries a PAFA
+    report (misfiled): ANC also carries PANC reports, so it is not learned
+    and ANC's GHCNh records stay rejected with --station PAFA."""
+    p = _iem_csv(
+        tmp_path,
+        [
+            ("FAI", "2023-08-06 17:53", "PAFA 061753Z 27011KT 10SM 05/M05 A2980"),
+            ("ANC", "2023-08-06 17:54", "PAFA 061754Z 27011KT 10SM 05/M05 A2980"),
+            ("ANC", "2023-08-06 17:53", "PANC 061753Z 18008KT 10SM 12/08 A2990"),
+            (
+                "ANC",
+                "2023-08-06 18:00",
+                "METAR ANC 061800Z 18008KT 12/08 A2990 RMK IEM_GHCNH",
+            ),
+        ],
+    )
+    stats = {}
+    kept = list(M.filter_reports(M.iter_observations(str(p), "iem-csv"), "PAFA", stats))
+    assert [str(k[1]).split()[0] for k in kept] == ["PAFA", "PAFA"]
+    assert stats["iem_codes"] == ["FAI"]
+    assert stats["rejected_stations"] == {"PANC": 1, "ANC": 1}
+
+
+def test_iem_code_with_garbled_rows_is_still_learned(tmp_path):
+    """Rows of the code that are not a single report (garbled, several
+    reports) do not count against it."""
+    p = _iem_csv(
+        tmp_path,
+        [
+            ("FAI", "2023-08-06 17:53", "PAFA 061753Z 27011KT 10SM 05/M05 A2980"),
+            (
+                "FAI",
+                "2023-08-06 17:55",
+                "PAFA 061755Z 27011KT PHNG 061755Z 05008KT 22/18 A2990",
+            ),
+            (
+                "FAI",
+                "2023-08-06 18:00",
+                "METAR FAI 061800Z 27012KT 05/M05 A2980 RMK IEM_GHCNH",
+            ),
+        ],
+    )
+    stats = {}
+    kept = list(M.filter_reports(M.iter_observations(str(p), "iem-csv"), "PAFA", stats))
+    assert len(kept) == 2
+    assert stats["iem_codes"] == ["FAI"]
+    assert stats["n_rejected_several_reports"] == 1

@@ -75,6 +75,7 @@ import geopandas as gpd
 from open_alaqs.core.alaqslogging import get_logger
 from open_alaqs.core.interfaces.AmbientCondition import (
     MISSING_WIND_DIRECTION,
+    NEUTRAL_OBUKHOV_LENGTH_M,
     AmbientCondition,
 )
 from open_alaqs.core.interfaces.Emissions import Emission
@@ -247,9 +248,10 @@ def parse_meteo_csv(path: str) -> Dict[datetime, "AmbientCondition"]:
                 "WindDirection": _safe_float(
                     row.get("WindDirection(degrees)"), MISSING_WIND_DIRECTION
                 ),
+                # An empty or unparseable L is neutral (see AmbientCondition)
                 "ObukhovLength": _safe_float(
-                    row.get("ObukhovLength(m)"), 99999.0
-                ),  # 99999 = neutral stability
+                    row.get("ObukhovLength(m)"), NEUTRAL_OBUKHOV_LENGTH_M
+                ),
                 "MixingHeight": _safe_float(row.get("MixingHeight(m)"), 914.4),
                 "SpeedOfSound": 340.29,
             }

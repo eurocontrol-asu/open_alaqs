@@ -177,3 +177,81 @@ def test_speed_count_only_counts_changed_speeds():
     )
     assert stats["speed_raised"] == 2
     assert "2 speed(s) set to 0.7 m/s" in A.availability_message(stats)
+
+
+# --- malformed input and gap provenance (pre-push review of v13) ----------
+
+INF = float("inf")
+
+
+@pytest.mark.parametrize(
+    "direction, speed, obukhov",
+    [
+        (90, INF, 50),  # OverflowError before
+        (90, -INF, 50),
+        (INF, 1.0, 50),  # was a variable wind
+        (-INF, 1.0, 50),
+        (90, 1.0, INF),  # was a valid hour with L = inf
+        (90, 1.0, float("nan")),
+        (-400, 1.0, 50),  # IndexError before
+        (-10, 1.0, 50),  # a wrong sector before
+        (90, -1.0, 50),  # a calm at 0.7 m/s before
+        ("x", 1.0, 50),
+    ],
+)
+def test_malformed_values_are_hours_without_data(direction, speed, obukhov):
+    dirs, spd, lms, hms, stats = A.series_wind([direction], [speed], [obukhov], 0.1)
+    assert lms == [0.0] and stats["invalid"] == 1 and stats["availability"] == 0.0
+
+
+def test_calm_with_any_direction_is_still_a_calm():
+    # AUSTAL: speed 0 is a calm whatever the direction, also a negative one
+    dirs, spd, lms, _, stats = A.series_wind([-400], [0.0], [50], 0.1)
+    assert stats["invalid"] == 0 and spd == [0.7] and 1 <= dirs[0] <= 360
+
+
+@pytest.mark.parametrize("hm", [INF, float("nan"), -5.0, 0.0, "x"])
+def test_mixing_height_not_finite_positive_is_not_given(hm):
+    *_, hms, stats = A.series_wind([90], [3.0], [50], 0.1, mixing_heights=[hm])
+    assert hms == [None] and stats["invalid"] == 0
+
+
+@pytest.mark.parametrize("z0", [0.0, -0.1, INF, float("nan"), None])
+def test_roughness_must_be_finite_positive(z0):
+    with pytest.raises(ValueError, match="roughness length"):
+        A.series_wind([90], [3.0], [50], z0)
+
+
+def test_low_wind_rose_ignores_values_that_are_not_directions():
+    # convert() called directly with an hour series_wind would not build
+    hours = [
+        A.Hour(1.0, -400.0, cls=3, kind=A.DIRECTION, lm=99999.0),
+        A.Hour(0.0, None, cls=3, kind=A.CALM, lm=99999.0),
+    ]
+    A.convert(hours, 0.1)  # IndexError before
+    assert 1 <= hours[1].ra <= 360
+
+
+def test_gap_between_calms_keeps_its_gap_provenance():
+    # The reviewer's case: the gap hour becomes a calm with a drawn direction
+    # but is still a gap hour (speed, class, lm interpolated).
+    dirs, spd, lms, hms, stats = A.series_wind(
+        [None, None, None], [0, None, 0], [50, 0, 50], 0.1
+    )
+    assert stats["gap_interpolated"] == 1 and stats["calm_drawn"] == 3
+    assert stats["invalid"] == 0
+    hours = [
+        A.Hour(0, None, cls=2, kind=A.CALM, lm=200, hm=200),
+        A.Hour(None, None, valid=False),
+        A.Hour(0, None, cls=2, kind=A.CALM, lm=200, hm=200),
+    ]
+    A.convert(hours, 0.1)
+    assert [h.gap for h in hours] == [False, True, False]
+    assert hours[1].source == "calm_drawn"
+    assert hours[1].lm == A.lm_of_class(0.1, 2) and hours[1].hm == 200
+
+
+def test_speed_count_includes_gap_hours():
+    # neighbours 0.5 and 0.6 m/s (raised), gap 0.55 m/s (raised too)
+    *_, stats = A.series_wind([100, None, 120], [0.5, None, 0.6], [50, 0, 50], 0.1)
+    assert stats["gap_interpolated"] == 1 and stats["speed_raised"] == 3

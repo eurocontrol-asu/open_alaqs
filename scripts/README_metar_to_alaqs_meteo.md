@@ -44,7 +44,10 @@ script writes exactly that format.
    as 0; `VRB` and calm (`00000KT`) reports carry no direction.
 3. Field-by-field plausibility check: temperature within [-90, +60] °C, QNH
    within [870, 1085] hPa, wind speed within [0, 250] kt, wind direction
-   within [0, 360) °. Out-of-range fields are nulled (the row is kept).
+   within [0, 360) °. Out-of-range fields are nulled (the row is kept); a
+   wind group with its speed or direction out of range, or a direction
+   above 360 (`37005KT`), is nulled whole, so the report has no wind (it is
+   not read as a variable wind).
 4. Filters records to the study window, from `--start` to the end of the
    hour labelled `--end` (the last hour's reports after hh:00 are kept).
    The report checks of step 2 run before the de-duplication, so a garbled
@@ -220,7 +223,8 @@ When `--lat` and `--lon` are supplied:
   at or below 0° at mid-hour); the measured surface layer turns stable in the
   evening, and stays stable in the morning, until the sun is about 10° up, so
   the classes were an hour late in the evening and an hour early in the
-  morning (126 flux towers near airports). `--day-night horizon` keeps the old
+  morning (126 flux towers near airports, in the flux-tower evaluation made
+  for this change in 2026). `--day-night horizon` keeps the old
   switch, to reproduce earlier files.
 * **Cloud cover** in oktas is the maximum coverage among the METAR sky
   groups (FEW=2, SCT=4, BKN=6, OVC=8, VV=8). Absence of cloud groups is
@@ -257,10 +261,19 @@ When `--lat` and `--lon` are supplied:
   most hours (closer in 27 %) and lowered ground-level concentration peaks
   further below a tower-driven reference (20 of 23 pairs), so `baseline` is
   the default since November 2026. The tropical case (6 pairs) is open.
-* PG class → Obukhov length (van Ulden & Holtslag 1985, as in OPS):
-  A=−10, B=−30, C=−100, D=99999, E=+200, F=+50 m.
-* PG class → mixing height (Nieuwstadt 1981):
-  A=1500, B=1000, C=600, D=400, E=200, F=100 m.
+  These figures come from the evaluations made for these choices in 2025
+  and 2026 (the radiosonde comparison, then the flux-tower comparison); the
+  station and tower sets are those evaluations' own and are not
+  necessarily the sets of any later publication.
+* PG class → Obukhov length: A=−10, B=−30, C=−100, D=99999, E=+200,
+  F=+50 m.
+* PG class → mixing height: A=1500, B=1000, C=600, D=400, E=200, F=100 m.
+* The two tables above are the script's values since its first version.
+  The code attributes the lengths to van Ulden & Holtslag (1985), as used
+  in OPS, and the heights to Nieuwstadt (1981); these attributions have not
+  been checked against the sources. The lengths do not depend on z0;
+  AUSTAL's own class-to-L table does (see
+  [Site parameters, step 3](../documents/user/DISPERSION_AUSTAL.md#step-3-keep-the-meteo-file-consistent)).
 * When `--mixing-height` is also passed on the command line, the
   PG-derived mixing height is **capped** at that value (useful for LTO
   studies that want to retain the CAEP14 3000 ft / 914.4 m ceiling).
@@ -361,7 +374,7 @@ Options:
   rebuilt from GHCNh, `METAR CYS 061801Z ... IEM_GHCNH`) matches the same code
   with the US prefix K. With an IEM CSV, a report whose header names the
   row's own `station` code is kept too when that code carries reports of the
-  station in the same file: IEM files the GHCNh records under its identifier,
+  station, and of no other station, in the same file: IEM files the GHCNh records under its identifier,
   which outside the contiguous US is not the ICAO code without a prefix
   (`METAR FAI ...` for PAFA, `HNL` for PHNL, `YYZ` for CYYZ). The codes
   learned this way are listed in the coverage report; the other stations of

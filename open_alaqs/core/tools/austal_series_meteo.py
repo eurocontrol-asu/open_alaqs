@@ -119,8 +119,11 @@ class Hour:
     missing or not reported); valid: False for an hour without data (the
     gap rule applies); cls: Klug/Manier class 1 to 6 (0 if invalid); kind:
     DIRECTION, CALM, VARIABLE or LIGHT_VARIABLE; lm, hm: Obukhov length and
-    mixing height as given (hm may be None); interpolated/drawn: set by
-    convert().
+    mixing height as given (hm may be None); source, gap, raised: set by
+    convert(). `source` says where the direction came from; `gap` is True
+    for an hour filled by the gap rule (its speed, class, lm and hm are
+    interpolated) whatever its direction then becomes; `raised` is True when
+    the minimum-speed rule changed the speed.
     """
 
     ua: Optional[float]
@@ -132,6 +135,8 @@ class Hour:
     hm: Optional[float] = None
     source: str = "given"  # given, gap_interpolated, calm_interpolated,
     # calm_drawn, variable_drawn, invalid
+    gap: bool = False
+    raised: bool = False
 
 
 def kind_of(ua: Optional[float], ra: Optional[float]) -> str:
@@ -175,6 +180,8 @@ def _step4_low_wind_rose(hours: List[Hour]) -> List[List[float]]:
     for h in hours:
         if not h.valid or not (1 <= h.cls <= 6) or h.ra is None:
             continue
+        if not 0 <= h.ra <= 360:
+            continue  # not a direction (series_wind never passes one)
         if h.kind not in (DIRECTION, VARIABLE):
             continue
         if 0 < (h.ua or 0.0) <= U_REF:
@@ -226,6 +233,7 @@ def _fill_gap_hour(g: Hour, h1: Hour, h2: Hour, w1: float, w2: float, z0: float)
         g.kind = DIRECTION
     g.valid = True
     g.source = "gap_interpolated"
+    g.gap = True
 
 
 def _step5_gaps(hours: List[Hour], z0: float) -> None:
@@ -301,6 +309,7 @@ def _step7_8_minimum_and_rounding(hours: List[Hour]) -> None:
             continue
         u = h.ua or 0.0
         if u < U_LOW:
+            h.raised = abs(u - U_MIN) > 1e-9
             u = U_MIN
         h.ua = round(0.1 * int(0.5 + 10.0 * u), 1)
         r = int(0.5 + (h.ra if h.ra is not None else 0.0))
@@ -330,13 +339,14 @@ def convert(
 
 
 def _finite(x) -> Optional[float]:
+    """A finite float, or None (missing, text, NaN or infinite)."""
     if x is None:
         return None
     try:
         x = float(x)
     except (TypeError, ValueError):
         return None
-    return None if math.isnan(x) else x
+    return x if math.isfinite(x) else None
 
 
 def series_wind(
@@ -352,26 +362,40 @@ def series_wind(
     given. Used by both series writers.
 
     An hour is without data (gap rule) when `missing` says so, when its speed
-    is missing, when its direction is missing while the speed is not 0, or
-    when its Obukhov length is 0 (AUSTAL's own code for a missing hour).
-    Direction 999 (or any value above 360) with wind is a variable wind.
+    is missing, not finite or negative, when its direction is missing, not
+    finite or negative while the speed is not 0, or when its Obukhov length
+    is missing, not finite or 0 (AUSTAL's own code for a missing hour).
+    Direction 999 (or any value above 360) with wind is a variable wind. A
+    mixing height that is not a finite positive number is treated as not
+    given. Raises ValueError for a roughness length z0 that is not a finite
+    positive number.
 
     Returns (directions, speeds, obukhov, mixing_heights, stats) where the
     first four are lists to write (obukhov 0 for an invalid hour; mixing
     heights None where none was given) and stats counts the hours by what
     was done to them.
     """
+    z0 = _finite(z0)
+    if z0 is None or z0 <= 0:
+        raise ValueError(f"roughness length z0 must be a positive number, not {z0!r}")
     n = len(speeds)
     missing = list(missing) if missing is not None else [False] * n
     hms = list(mixing_heights) if mixing_heights is not None else [None] * n
     hours: List[Hour] = []
     for i in range(n):
         ua, ra, lm = _finite(speeds[i]), _finite(directions[i]), _finite(obukhov[i])
+        hm = _finite(hms[i])
+        if hm is not None and hm <= 0:
+            hm = None
+        if ua is not None and ua < 0:
+            ua = None  # a negative speed is no data, not a calm
+        if ra is not None and ra < 0:
+            ra = None  # not a direction (0 to 360, or above 360: variable)
         no_data = (
             missing[i] or ua is None or (ra is None and ua != 0) or lm in (None, 0.0)
         )
         if no_data:
-            hours.append(Hour(ua=None, ra=None, valid=False, hm=_finite(hms[i])))
+            hours.append(Hour(ua=None, ra=None, valid=False, hm=hm))
             continue
         hours.append(
             Hour(
@@ -381,25 +405,22 @@ def series_wind(
                 cls=km_class(z0, lm),
                 kind=kind_of(ua, ra),
                 lm=lm,
-                hm=_finite(hms[i]),
+                hm=hm,
             )
         )
-    # Valid hours whose speed the minimum rule changes (below 0.75 m/s and not
-    # already 0.7 m/s, e.g. a calm), counted before convert().
-    raised = sum(
-        1
-        for h in hours
-        if h.valid and (h.ua or 0) < U_LOW and abs((h.ua or 0) - U_MIN) > 1e-9
-    )
     convert(hours, z0, random.Random(seed))
     stats = {
         "hours": n,
         "invalid": sum(1 for h in hours if not h.valid),
-        "gap_interpolated": sum(1 for h in hours if h.source == "gap_interpolated"),
+        # gap hours, whatever their direction then became (a gap between
+        # calms is a calm with a drawn direction)
+        "gap_interpolated": sum(1 for h in hours if h.gap),
         "calm_interpolated": sum(1 for h in hours if h.source == "calm_interpolated"),
         "calm_drawn": sum(1 for h in hours if h.source == "calm_drawn"),
         "variable_drawn": sum(1 for h in hours if h.source == "variable_drawn"),
-        "speed_raised": raised,
+        # hours whose speed the minimum rule changed (below 0.75 m/s and not
+        # already 0.7 m/s), gap hours included
+        "speed_raised": sum(1 for h in hours if h.raised),
     }
     stats["availability"] = (n - stats["invalid"]) / n if n else 1.0
     dirs = [h.ra if h.valid else 0.0 for h in hours]
