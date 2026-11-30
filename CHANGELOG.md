@@ -45,8 +45,12 @@ ISO 8601.
   now starts from a clean state, a failed open keeps the previous study, and
   Cancel changes nothing. The database export asks for confirmation before
   replacing a row of the user's own (compared on its whole content with the
-  shipped defaults) or setting emissions to zero, and lists the rows with
-  their NOx before and after. With a factor table without a fuel column, the
+  shipped defaults) or setting the emissions of any pollutant to zero, and
+  lists the rows with their NOx before and after; it then writes in one
+  transaction under the study's write lock, and writes nothing if the rows
+  changed after the confirmation. Rows are matched to their category
+  whatever their spacing or case, so padded or duplicate rows are replaced
+  too. With a factor table without a fuel column, the
   calculator lists the non-diesel items that get diesel factors.
 - GSE application: the stored rate was derived from the time before rounding
   it to 2 decimals, so OpenALAQS computed slightly other grams (1.234 min at

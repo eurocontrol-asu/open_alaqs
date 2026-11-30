@@ -758,3 +758,135 @@ def test_failed_or_cancelled_open_keeps_the_study(gse_db, tmp_path, monkeypatch)
     assert list(controller.movement_assignments) == [CODE]
     assert controller.touched_codes == {CODE}
     controller.deleteLater()
+
+
+# --- pre-push review ------------------------------------------------------
+
+
+def test_zeroing_any_pollutant_needs_a_confirmation(gse_db, study, messages):
+    # A shipped GPU row with CO only: it is set to zero by a GSE-only export.
+    _set_row(
+        study,
+        {"nox": 0, "hc": 0, "sox": 0, "pm10": 0, "co": 50.0, "source": "co only"},
+        where="gate_type = 'REMOTE' AND ac_group = 'JET SMALL' "
+        "AND emis_type = 'GPU' AND op_type = 'D'",
+    )
+    truck = _item(gse_db, "Catering Truck")
+    _export(gse_db, {CODE: [GSEAssignment(True, truck, 30.0)]}, study)
+    assert "JET SMALL/REMOTE/D GPU: your row (source 'co only')" in messages.texts[0]
+
+
+def test_application_row_with_co_only_set_to_zero_is_listed(gse_db, study, messages):
+    _set_row(
+        study,
+        {
+            "nox": 0,
+            "hc": 0,
+            "sox": 0,
+            "pm10": 0,
+            "co": 50.0,
+            "source": "GSE Application",
+        },
+        where="gate_type = 'REMOTE' AND ac_group = 'JET SMALL' "
+        "AND emis_type = 'GPU' AND op_type = 'D'",
+    )
+    truck = _item(gse_db, "Catering Truck")
+    _export(gse_db, {CODE: [GSEAssignment(True, truck, 30.0)]}, study)
+    assert "JET SMALL/REMOTE/D GPU: emissions set to zero, NOx 0 g" in messages.texts[0]
+
+
+def test_padded_and_duplicate_keys_are_replaced(gse_db, study, messages):
+    con = sqlite3.connect(study)
+    con.execute(
+        "UPDATE default_gate_profiles SET gate_type = ' REMOTE ', ac_group = 'jet small ' "
+        "WHERE gate_type = 'REMOTE' AND ac_group = 'JET SMALL' AND emis_type = 'GSE' "
+        "AND op_type = 'D'"
+    )
+    con.execute(
+        "INSERT INTO default_gate_profiles (oid, gate_type, ac_group, emis_type, "
+        "time_unit, op_type, time, emis_unit, co, hc, nox, sox, pm10, source) "
+        "VALUES (9001, 'REMOTE', 'JET SMALL', 'GSE', 'minutes', 'D ', 5, "
+        "'grams/hour', 1, 1, 1, 0, 1, 'duplicate')"
+    )
+    con.commit()
+    con.close()
+    truck = _item(gse_db, "Catering Truck")
+    gpu = _item(gse_db, "400 Hz Ground Power Unit")
+    dialog = _export(
+        gse_db,
+        {CODE: [GSEAssignment(True, truck, 30.0), GSEAssignment(True, gpu, 20.0)]},
+        study,
+    )
+    assert dialog.export_completed
+    rows = [
+        r
+        for r in _profiles(study)
+        if r[0].strip().upper() == "REMOTE"
+        and r[1].strip().upper() == "JET SMALL"
+        and r[3].strip().upper() == "D"
+    ]
+    assert sorted((r[2], r[10]) for r in rows) == [
+        ("GPU", "GSE Application"),
+        ("GSE", "GSE Application"),
+    ]
+    # The duplicate is listed as a row of the user's; the padded row is a
+    # shipped row (keys compared without spaces and case) and is not.
+    assert messages.texts[0].count("JET SMALL/REMOTE/D GSE: your row") == 1
+    assert "source 'duplicate'" in messages.texts[0]
+
+
+def test_study_changed_during_confirmation_writes_nothing(
+    gse_db, study, messages, monkeypatch
+):
+    def question(*a, **k):
+        # Another program edits the study while the dialog is open.
+        _set_row(study, {"co": 999.0})
+        messages.append("question")
+        return Yes
+
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", staticmethod(question))
+    truck = _item(gse_db, "Catering Truck")
+    dialog = _export(gse_db, {CODE: [GSEAssignment(True, truck, 30.0)]}, study)
+    assert not dialog.export_completed
+    assert "warning" in messages
+    con = sqlite3.connect(study)
+    assert con.execute(
+        # GLOB: case-sensitive, unlike LIKE.
+        "SELECT count(*) FROM default_gate_profiles WHERE source GLOB 'GSE Application*'"
+    ).fetchone() == (0,)
+    assert con.execute(
+        "SELECT count(*) FROM default_gate_profiles WHERE co = 999"
+    ).fetchone() == (1,)
+    con.close()
+
+
+def test_failed_write_releases_the_study(gse_db, study, messages, monkeypatch):
+    truck = _item(gse_db, "Catering Truck")
+    gpu = _item(gse_db, "400 Hz Ground Power Unit")
+    assignments = {
+        CODE: [GSEAssignment(True, truck, 30.0), GSEAssignment(True, gpu, 20.0)]
+    }
+    dialog = EmissionsCalculatorDialog(
+        db=gse_db,
+        assignments=assignments,
+        movements_df=pd.DataFrame(),
+        ef_list=gse_db.emission_factors,
+        backend="sqlite",
+        path=str(study),
+    )
+    original = dialog.reconfigure_emissions_table
+
+    def bad_rows():
+        rows = original()
+        rows[0]["time"] = object()  # cannot be stored: the INSERT fails
+        return rows
+
+    monkeypatch.setattr(dialog, "reconfigure_emissions_table", bad_rows)
+    before = _profiles(study)
+    dialog.export_emissions_table_alaqs()
+    assert "critical" in messages and not dialog.export_completed
+    assert _profiles(study) == before
+    other = sqlite3.connect(study, timeout=0.1, isolation_level=None)
+    other.execute("BEGIN IMMEDIATE")  # the write lock was released
+    other.execute("ROLLBACK")
+    other.close()
