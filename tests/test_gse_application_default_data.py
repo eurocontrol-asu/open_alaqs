@@ -10,6 +10,7 @@ by `build_default_gate_profiles.py`.
 
 import csv
 import importlib.util
+import math
 import shutil
 import sqlite3
 import sys
@@ -663,3 +664,109 @@ def test_documented_fuel_check_is_the_builder_output():
         "22.0",
         "27.3",
     ]
+
+
+# --- pre-push review -----------------------------------------------------
+
+
+def _fc_row(fc):
+    row = dict(_icao_row(), stage="Stage IIIA", technology="Stage IIIA")
+    row["FC_g_per_kWh"] = fc
+    return row
+
+
+class _Assign:
+    assigned = True
+    time = 60.0
+    count = 1
+    deterioration_factor = 1.0
+
+    def __init__(self, fuel="Diesel", power=100.0):
+        self.gse_obj = {
+            "type": "GSE",
+            "description": "x",
+            "power": power,
+            "load": 0.25,
+            "fuel": fuel,
+            "Stage": "Stage IIIA",
+        }
+
+
+@pytest.mark.parametrize("fc", [-250.0, float("nan"), float("inf"), "abc"])
+def test_invalid_fuel_consumption_is_refused(fc):
+    # The reviewer's case: FC -250 gave fuel -6.25 kg and CO2 -19.75 kg.
+    assert emissions.validate_factor_table([_fc_row(fc)]) == [
+        "row 1 (Stage IIIA, Diesel, 0 <= P): FC_g_per_kWh invalid"
+    ]
+    with pytest.raises(ValueError, match="FC_g_per_kWh invalid"):
+        emissions.calculate({"JET SMALL/REMOTE/D": [_Assign()]}, [_fc_row(fc)])
+
+
+@pytest.mark.parametrize("fc", [None, ""])
+def test_missing_fuel_consumption_gives_no_fuel(fc):
+    rows, problems = emissions.calculate(
+        {"JET SMALL/REMOTE/D": [_Assign()]}, [_fc_row(fc)]
+    )
+    assert problems == [] and rows[0]["nox"] > 0
+    assert rows[0]["fuel_kg"] is None and rows[0]["co2_kg"] is None
+
+
+def test_loader_keeps_a_missing_fuel_consumption_unknown():
+    from model.database import EmissionFactor
+
+    row = {k: v for k, v in _icao_row().items() if k != "fuel"}
+    assert EmissionFactor.from_dict(row).FC_g_per_kWh is None
+    assert EmissionFactor.from_dict(dict(row, FC_g_per_kWh="")).FC_g_per_kWh is None
+    assert EmissionFactor.from_dict(dict(row, FC_g_per_kWh="255")).FC_g_per_kWh == 255
+    bad = EmissionFactor.from_dict(dict(row, FC_g_per_kWh="abc"))
+    assert emissions.validate_factor_table([bad])[0].endswith("FC_g_per_kWh invalid")
+
+
+def test_fuel_of_a_category_with_and_without_fuel_consumption_is_unknown():
+    table = [_fc_row(255.0), dict(_fc_row(None), stage="Stage IV", technology="")]
+    a, b = _Assign(), _Assign()
+    b.gse_obj = dict(b.gse_obj, Stage="Stage IV")
+    rows, _ = emissions.calculate({"JET SMALL/REMOTE/D": [a, b]}, table)
+    assert rows[0]["fuel_kg"] is None and rows[0]["co2_kg"] is None
+
+
+def test_all_electric_category_has_no_diagnostic_row():
+    rows, problems = emissions.calculate(
+        {"JET SMALL/REMOTE/D": [_Assign(fuel="Electric")]}, [_fc_row(255.0)]
+    )
+    assert rows == [] and problems == []
+    # The export writes zero rows for it, without fuel or CO2 columns.
+    out = emissions.gate_profile_rows(rows, scope={("REMOTE", "JET SMALL", "D")})
+    assert {r["emis_type"] for r in out} == {"GSE", "GPU"}
+    assert all("fuel_kg" not in r and r["nox"] == 0 for r in out)
+
+
+def test_fuel_totals_that_overflow_are_unknown():
+    a = _Assign(power=1e306)
+    a.count = 10
+    rows, problems = emissions.calculate({"JET SMALL/REMOTE/D": [a]}, [_fc_row(1e10)])
+    # NOx stays finite (about 1.5e307 g); the fuel overflows to infinity.
+    assert problems == [] and math.isfinite(rows[0]["nox"])
+    assert rows[0]["fuel_kg"] is None and rows[0]["co2_kg"] is None
+
+
+def test_training_study_has_no_gate_emissions():
+    """The validation workbook example/training/training_validation_reference.xlsx
+    and the pinned plugin outputs do not depend on default_gate_profiles: the
+    training movements have gate_emissions_code 0 (no GSE, GPU or engine
+    start). A plugin run of the training study gives the same per-movement
+    and per-source results with the 5.4.4 profiles and with these (checked
+    with regenerate_plugin_csvs.py, 2026-11-30)."""
+    for name in ("training.alaqs", "training_out.alaqs"):
+        con = sqlite3.connect(REPO / "example" / "training" / name)
+        codes = {
+            r[0]
+            for r in con.execute(
+                "SELECT DISTINCT gate_emissions_code FROM user_aircraft_movements"
+            )
+        }
+        con.close()
+        assert codes <= {0}, name  # training.alaqs has no movements yet
+    with open(REPO / "example" / "training" / "training_movements.csv") as f:
+        rows = list(csv.DictReader(f, delimiter=";"))
+    assert rows and {r["gate_emissions_code"] for r in rows} == {"0"}

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Optional
 
 
 @dataclass
@@ -25,7 +26,7 @@ class EmissionFactor:
     PM_g_per_kWh: float
     SOx_g_per_kWh: float
     fuel: str = ""
-    FC_g_per_kWh: float = 0.0
+    FC_g_per_kWh: Optional[float] = None
     technology: str = ""
     source: str = ""
 

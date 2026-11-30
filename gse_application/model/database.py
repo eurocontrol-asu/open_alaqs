@@ -3,7 +3,7 @@
 import os
 import sqlite3
 from dataclasses import asdict, dataclass
-from typing import Any, List, Literal
+from typing import Any, List, Literal, Optional, Union
 
 import pandas as pd
 
@@ -15,6 +15,17 @@ def _text(value) -> str:
     if value is None or (isinstance(value, float) and value != value):
         return ""
     return str(value).strip()
+
+
+def _optional_number(value):
+    """A number; None for a missing value; the text if it is not a number."""
+    text = _text(value)
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return text
 
 
 @dataclass
@@ -70,7 +81,10 @@ class EmissionFactor:
     # combustion fuel (as up to 5.4.4); in a table with one, a row without
     # a fuel is a diesel row (see model.emissions.emission_factor_row).
     fuel: str = ""
-    FC_g_per_kWh: float = 0.0
+    # Fuel consumption, for the fuel and CO2 check only: None when the table
+    # has none; text that is not a number is kept for validate_factor_table
+    # to report.
+    FC_g_per_kWh: Optional[Union[float, str]] = None
     technology: str = ""
     source: str = ""
 
@@ -88,7 +102,7 @@ class EmissionFactor:
                 PM_g_per_kWh=float(d["PM_g_per_kWh"]),
                 SOx_g_per_kWh=float(d["SOx_g_per_kWh"]),
                 fuel=_text(d.get("fuel")),
-                FC_g_per_kWh=float(_text(d.get("FC_g_per_kWh")) or 0),
+                FC_g_per_kWh=_optional_number(d.get("FC_g_per_kWh")),
                 technology=_text(d.get("technology")),
                 source=_text(d.get("source")),
             )

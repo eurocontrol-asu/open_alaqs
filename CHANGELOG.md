@@ -89,7 +89,7 @@ ISO 8601.
   item above 560 kW, and split the combined HC+NOx limit of Stage IIIA and of
   Stage IIIB 37 to 56 kW 50/50 (HC 2.0, NOx 2.0 g/kWh), 15 % (4.7) and 47 %
   (7.5) below the limit for three rows. The table now holds Guidebook factors
-  for every stage, power and fuel (see Changed).
+  for every stage and power band, for diesel and gasoline (see Changed).
 
 ### Changed
 
@@ -133,7 +133,10 @@ ISO 8601.
 - GSE application: the calculation also gives, per category, the fuel burnt
   and its CO2 (fuel consumption of the Guidebook factors, CO2 per kg of fuel
   from ICAO Doc 9889 Table 3-A2-5), as a check against an airport's fuel
-  records; they are not written to `default_gate_profiles`.
+  records; they are not written to `default_gate_profiles` nor shown in the
+  application window or its CSV export, and are left empty when a factor
+  row has no fuel consumption. An invalid fuel consumption (negative, not a
+  number) in a factor table is refused like an invalid pollutant value.
   `build_default_gate_profiles.py --fuel-check` prints them per turnaround
   against ICAO's Zurich example.
 
