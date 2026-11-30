@@ -247,6 +247,12 @@ def validate_factor_table(ef_list):
             value = _number(ef.get(field))
             if value is None or value < 0:
                 problems.append(f"{label}: {field} missing or invalid")
+        # Optional: fuel consumption, for the fuel and CO2 check only.
+        fc = ef.get("FC_g_per_kWh")
+        if fc is not None and str(fc).strip() != "":
+            value = _number(fc)
+            if value is None or value < 0:
+                problems.append(f"{label}: FC_g_per_kWh invalid")
         if bounds is not None:
             key = (ef.get("stage"), row_fuel)
             for other_key, other_bounds, other_label in parsed:
@@ -313,9 +319,10 @@ CO2_G_PER_KG = {"Diesel": 3160.0, "Gasoline": 3197.0}
 def fuel_kg_per_operation(item, ef_row, minutes, count=1):
     """Fuel burnt in kg: energy x fuel consumption of the factor row x the
     transient adjustment for fuel (the one SOx takes). None if the row has
-    no fuel consumption (tables before the Guidebook factors)."""
+    no valid fuel consumption (tables before the Guidebook factors; a table
+    with an invalid one is refused by validate_factor_table)."""
     fc = _number(_as_dict(ef_row).get("FC_g_per_kWh"))
-    if fc is None:
+    if fc is None or fc < 0:
         return None
     energy_kwh = item["power"] * item["load"] * minutes / 60.0 * count
     return energy_kwh * fc * transient_factors(ef_row, item["load"])["sox"] / 1000.0
@@ -429,6 +436,9 @@ def calculate(assignments, ef_list):
                 row["co2_kg"] = None
             else:
                 row["co2_kg"] += fuel * co2 / 1000.0
+            for name in ("fuel_kg", "co2_kg"):
+                if row[name] is not None and not math.isfinite(row[name]):
+                    row[name] = None
     return [rows[key] for key in sorted(rows)], problems
 
 
