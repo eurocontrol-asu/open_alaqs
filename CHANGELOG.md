@@ -112,7 +112,12 @@ ISO 8601.
     AUSTAL's code for a missing hour: AUSTAL leaves it out of the run and of
     the averages and reports the availability. The hours added to complete
     the first and last day are invalid hours too;
-  - speeds below 0.75 m/s are written as 0.7 m/s; north as 360.
+  - speeds below 0.75 m/s are written as 0.7 m/s; north as 360;
+  - a negative or infinite speed, a negative or infinite direction and an
+    infinite Obukhov length are no data (an hour without meteorology), not a
+    calm or a variable wind; a mixing height that is not a positive number is
+    left out; a row without an Obukhov length (or with NaN) stays neutral,
+    99999 m, in all three readers.
   Random choices use a fixed seed (11111, AUSTAL's own), so the same input
   gives the same file. Both writers log the hours changed and warn below
   90 % valid hours (TA Luft).
@@ -138,6 +143,9 @@ ISO 8601.
   read and converted (only knots were read: stations in Russia, China and other
   former Soviet countries had no wind and, with AUSTAL's gap rule, every hour
   invalid). The spreading within the reporting step uses the unit's step.
+  A wind group with a direction above 360 (`37005KT`) or a speed above 250 kt
+  now leaves the report without wind; the direction was wrapped (370 read as
+  10 deg) or kept without its speed, which read as a variable wind.
 - METAR converter: day and night as Pasquill (1961) defines them (night from one
   hour before sunset to one hour after sunrise, class D in the hour either
   side; `--day-night pasquill`, the default). The script switched between its
@@ -161,7 +169,7 @@ ISO 8601.
   an IEM CSV, GHCNh records filed under IEM's own identifier of the station
   (`FAI` for PAFA, `HNL` for PHNL, `YYZ` for CYYZ) are kept: the identifier is
   learned from the file's `station` column where it carries the station's
-  reports.
+  reports and no other station's.
 - Plugin meteo: an empty wind direction is NaN (no data) instead of 0.0
   (written as north), and an empty wind speed is no longer taken for a calm
   by the AUSTAL writer (also in the dispersion dialog's CSV path,
@@ -172,7 +180,13 @@ Results change for AUSTAL runs whose meteorology has calms, speeds below
 0.75 m/s, variable or missing directions, or gaps, and for every run in the
 hours added to complete a day (now invalid). A study whose meteo file does not
 cover its period now gets invalid hours there instead of the nearest row's
-weather. METAR CSVs written before this version should be regenerated.
+weather.
+
+**METAR CSVs written before this version must be regenerated** before an
+AUSTAL run: they used `999` for calms, variable winds and missing directions
+alike and forward-filled the wind, so with the new rules a missing direction
+becomes a variable wind (see "Upgrading from 5.4.4" in
+`documents/user/UPGRADING.md`).
 
 ### Changed
 

@@ -266,13 +266,20 @@ def _learn_iem_aliases(records: list, expected_station: str) -> set:
     which is also the code in their header ("METAR FAI 061753Z ...
     IEM_GHCNH" for PAFA).  Only a code that carries reports of the expected
     station is learned, so the other stations of a multi-station download
-    stay rejected."""
-    learned = set()
+    stay rejected.  A code whose rows also carry reports of another station
+    (other than the code itself) is not learned: a row filed under the wrong
+    code in a multi-station file must not make that station's records the
+    expected station's."""
+    carries_expected, carries_other = set(), set()
     for _t, line in records:
         code = getattr(line, "iem_station", "")
-        if code and report_problem(line, expected_station) is None:
-            learned.add(code)
-    return learned
+        if not code or report_problem(line, "") is not None:
+            continue
+        if report_problem(line, expected_station) is None:
+            carries_expected.add(code)
+        elif _header_station(line) != code:
+            carries_other.add(code)
+    return carries_expected - carries_other
 
 
 def filter_reports(
@@ -376,7 +383,12 @@ def parse_metar(line: str, report_day: dt.date) -> Optional[MetarObs]:
         dir_str = mw.group(1)
         wind_step_kt = _KT_PER_UNIT[mw.group(3)]
         wind_spd = float(mw.group(2)) * wind_step_kt
-        if dir_str == "VRB" or wind_spd == 0.0:
+        if dir_str != "VRB" and float(dir_str) > 360.0:
+            # A direction above 360 (37005KT) is a garbled group, not a
+            # direction: the wind of this report is unknown.  It was wrapped
+            # (370 read as 10 deg) until November 2026.
+            wind_dir = wind_spd = None
+        elif dir_str == "VRB" or wind_spd == 0.0:
             # VRB, and calm (00000KT), carry no usable direction.
             wind_dir = None
         else:
@@ -442,7 +454,8 @@ def _validate(obs: Optional[MetarObs]) -> Optional[MetarObs]:
       * temperature, dewpoint: [-90, +60] degC
       * QNH: [870, 1085] hPa
       * wind speed: [0, 250] kt
-      * wind direction: [0, 360) deg
+      * wind direction: [0, 360) deg (a wind group out of range is dropped
+        whole, speed and direction)
 
     Wider than any real METAR ever needs but tight enough to catch
     encoding/parser errors (e.g. a stray 9999 read as a wind speed).
@@ -455,9 +468,13 @@ def _validate(obs: Optional[MetarObs]) -> Optional[MetarObs]:
         obs.dewpoint_c = None
     if obs.qnh_hpa is not None and not (870.0 <= obs.qnh_hpa <= 1085.0):
         obs.qnh_hpa = None
-    if obs.wind_speed_kt is not None and not (0.0 <= obs.wind_speed_kt <= 250.0):
+    # A wind group with a speed or direction out of range is unknown as a
+    # whole: a speed without its direction would read as a variable wind, a
+    # direction without its speed is of no use.
+    if (obs.wind_speed_kt is not None and not (0.0 <= obs.wind_speed_kt <= 250.0)) or (
+        obs.wind_dir_deg is not None and not (0.0 <= obs.wind_dir_deg < 360.0)
+    ):
         obs.wind_speed_kt = None
-    if obs.wind_dir_deg is not None and not (0.0 <= obs.wind_dir_deg < 360.0):
         obs.wind_dir_deg = None
     return obs
 
@@ -618,9 +635,11 @@ def pasquill_gifford(wind_ms: float, oktas: int, solar_elev: float) -> str:
 PG_TO_L = {"A": -10.0, "B": -30.0, "C": -100.0, "D": 99999.0, "E": 200.0, "F": 50.0}
 PG_TO_MH = {"A": 1500.0, "B": 1000.0, "C": 600.0, "D": 400.0, "E": 200.0, "F": 100.0}
 
-# Night-time warm/humid corrections of the stable classes.  Validated against
-# 00 UTC radiosondes at six warm-climate stations (804 night pairs, May to
-# September 2025); sky_eps is the recommended default (night-rule report).
+# Night-time warm/humid corrections of the stable classes, experimental
+# options. The default is "baseline", the classical Pasquill-Turner night
+# table without correction: against measured stability at flux towers near
+# airports, sky_eps moved the class away from the measurements where it acted
+# (see the README, "Night-time humidity correction").
 NIGHT_RULES = ("sky_eps", "baseline", "T20+Td15", "T20")
 DEFAULT_NIGHT_RULE = "baseline"
 
@@ -796,7 +815,6 @@ def austal_wind_rows(
     import random as _random
 
     rng = _random.Random(seed)
-    half_kt = wind_kt_to_ms(SPREAD_SPEED_KT)
     hours = []
     meta = []
     for r in rows:
@@ -868,7 +886,7 @@ def austal_wind_rows(
                 }
             )
             continue
-        if h.source == "gap_interpolated":
+        if h.gap:  # gap hour, whatever its direction became (e.g. calm_drawn)
             pg = ASM.KM_TO_PG[h.cls]
             if lat is None or lon is None:
                 L, MH = _OBUKHOV_NEUTRAL_M, (
@@ -886,7 +904,14 @@ def austal_wind_rows(
         else:
             L = h.lm
         out.append(
-            {"ua": h.ua, "ra": h.ra, "L": L, "MH": MH, "pg": pg, "source": h.source}
+            {
+                "ua": h.ua,
+                "ra": h.ra,
+                "L": L,
+                "MH": MH,
+                "pg": pg,
+                "source": "gap_interpolated" if h.gap else h.source,
+            }
         )
     return out
 

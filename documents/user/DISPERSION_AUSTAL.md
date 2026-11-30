@@ -237,6 +237,8 @@ AUSTAL reads the hourly meteorology of `series.dmna` exactly as written: it appl
 - **Low wind**: below 0.75 m/s, the speed is written as 0.7 m/s.
 - **Hours without meteorology** (no meteo row for the hour, an empty wind speed, or an empty direction with wind): gaps of 1 or 2 hours are interpolated; longer gaps are written as invalid hours (Obukhov length 0). AUSTAL leaves invalid hours out of the run and of the averages and reports the availability in `austal.log`. The hours added to complete the first and last day of the run are invalid hours too.
 - **North** is written as 360.
+- **Stability**: a meteo row without an Obukhov length (column absent, cell empty or NaN; the plugin also reads text that is not a number this way, the standalone loader stops with an error) is neutral, L = 99999 m, as OpenALAQS has always read it; meteo files made without stability keep working. A wind is never assumed in this way: a missing speed or direction is no data. An Obukhov length of 0 or an infinite one makes the hour invalid, like a missing wind.
+- **Malformed wind values**: a negative or infinite speed, and a direction below 0 or infinite, are no data, not a calm or a variable wind.
 
 The random choices use a fixed seed, so the same input gives the same `series.dmna`. The log of the calculation counts the hours changed and warns when fewer than 90 % of the hours have valid meteorology, the TA Luft minimum for a year.
 

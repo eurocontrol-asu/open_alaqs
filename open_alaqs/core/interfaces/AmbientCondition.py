@@ -1,3 +1,4 @@
+import math
 import os
 from collections import OrderedDict
 
@@ -16,6 +17,10 @@ logger = get_logger(__name__)
 # writer (open_alaqs.core.tools.austal_series_meteo) treats an hour with wind
 # but no direction as an hour without data, as AUSTAL treats one in an AKTerm.
 MISSING_WIND_DIRECTION = float("nan")
+
+# Obukhov length (m) of a meteo row without one: neutral stability, the value
+# OpenALAQS has always used for neutral (also in the METAR converter's class D).
+NEUTRAL_OBUKHOV_LENGTH_M = 99999.0
 
 
 # Single source of truth for the meteorological CSV column schema. Used both
@@ -107,10 +112,26 @@ class AmbientCondition:
             if "SpeedOfSound" in val
             else 340.29
         )
-        self._obukhov_length = (
-            conversion.convertToFloat(val["ObukhovLength"], default=99999.0)
+        # A missing, empty, unparseable or NaN Obukhov length is neutral
+        # (NEUTRAL_OBUKHOV_LENGTH_M): a deliberate compatibility fallback, as
+        # in the standalone loader (austal_prep.io.meteo) and the atmosphere
+        # aloft (surface_layer_atmosphere._obukhov). Meteo tables made without
+        # stability (the default meteo, hand-made files) have always meant
+        # neutral; reading them as hours without data would leave AUSTAL no
+        # valid hour. A missing wind, in contrast, is no data. An explicit 0
+        # or an infinite value is kept: the series writer writes such an hour
+        # as invalid (lm = 0), AUSTAL's code for an hour without data.
+        obukhov = (
+            conversion.convertToFloat(
+                val["ObukhovLength"], default=NEUTRAL_OBUKHOV_LENGTH_M
+            )
             if "ObukhovLength" in val
-            else 99999.0
+            else NEUTRAL_OBUKHOV_LENGTH_M
+        )
+        self._obukhov_length = (
+            NEUTRAL_OBUKHOV_LENGTH_M
+            if isinstance(obukhov, float) and math.isnan(obukhov)
+            else obukhov
         )
 
     def getId(self):
