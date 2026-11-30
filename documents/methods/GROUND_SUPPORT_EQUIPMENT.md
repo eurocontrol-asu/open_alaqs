@@ -6,6 +6,8 @@ Contents:
 
 - [Summary](#summary)
 - [Calculation](#calculation)
+- [Scope](#scope)
+- [Relation to ICAO Doc 9889](#relation-to-icao-doc-9889)
 - [Default gate profiles](#default-gate-profiles)
 - [Defaults of the GSE application](#defaults-of-the-gse-application)
 - [Assumptions and their effect](#assumptions-and-their-effect)
@@ -19,6 +21,7 @@ Contents:
 - Every new study gets a table `default_gate_profiles` with one GSE and one GPU emission rate and operating time per gate type (PIER, REMOTE, CARGO), aircraft group and operation (arrival, departure).
 - The shipped table describes an **illustrative turnaround, not an airport**. It combines operating times from surveys at US airports (ACRP Report 149), equipment and stand types as described in ICAO Doc 9889, and emission factors of engines in service (EMEP/EEA Guidebook 2023) for an engine technology scenario: the stage in force in 2016 for each item's power, not a measured fleet.
 - Per turnaround it gives 0.10 to 0.11 kg NOx for a narrow-body jet and 0.15 to 0.16 kg for a wide-body jet at a pier or remote stand. ICAO's example for Zurich Airport is 0.150 and 0.400 kg.
+- The fuel they burn gives 1.7 to 2.5 times the CO2 of Zurich's example, while their NOx is lower: 6 to 10 g NOx per kg of fuel, against about 28 to 31 g for Zurich and 32.8 g in ICAO's European average. Their NOx is near Zurich's because more combustion energy is combined with cleaner engine factors, not because they describe the same fleet ([Fuel and CO2 check](#fuel-and-co2-check)).
 - The defaults are reproducible and documented scenarios. They are **not validated** against measured emissions or fuel use of any airport, and are not European average GSE emissions; lower values than the old table do not by themselves mean more accurate ones. The [Sensitivity](#sensitivity) section shows how much the result moves with the main assumptions.
 - GSE emissions depend on the airport: which stands have fixed power and pre-conditioned air, how much of the fleet is electric, its age, and the handling procedures. For a study, replace the defaults with the airport's own equipment and times with the [GSE application](../../gse_application/README.md) (see [Recommendations](#recommendations-for-a-study)).
 
@@ -36,9 +39,40 @@ The GSE application computes the grams of each item of equipment in one operatio
 
 The deterioration factor applies to CO, HC, NOx and PM10, not to SOx, which follows the fuel burnt and its sulphur content. Diesel factors from the Guidebook are also multiplied by its transient adjustment factor (see [Emission factors](#emission-factors)).
 
-The application writes, per category and class (GSE, GPU), the longest operating time of the items as `time` and the sum of their grams divided by `time` / 60 as the rate, so that OpenALAQS gets back the grams the application computed. The rate is derived from `time` as stored (2 decimals). Using the longest time keeps the mass per operation exact, but spreads it evenly over that time: it is not an observed schedule of which items run at the same moment, which matters only for the time profile within the hour.
+The application writes, per category and class (GSE, GPU), the longest operating time of the items as `time` and the sum of their grams divided by `time` / 60 as the rate, so that OpenALAQS gets back the grams the application computed. The rate is derived from `time` as stored (2 decimals). The longest time is a device to carry the mass per operation; it is not an observed schedule of which items run at the same moment.
+
+**Time of the emissions.** OpenALAQS puts all GSE and GPU emissions of a movement into the inventory period (usually one hour) that contains the movement's runway time, as for its other gate emissions; `time` changes the mass, not when it is emitted. This follows ICAO's advice that the time course of GSE, GPU and APU emissions can follow that of the air traffic (Doc 9889, Chapter 4, 4.3.4). In reality the handling of an arrival continues after the landing hour and that of a departure starts before the take-off hour, so for a turnaround across an hour boundary (an arrival at 23:55, a night stop) part of the emissions falls into another hour than the one OpenALAQS uses. Annual means are hardly affected; hourly maxima can be, at hours with many arrivals or departures (Chapter 4, 4.3.2).
 
 When the application updates a study, it replaces the GSE and GPU rows of every category edited in its Assign GSE window or with at least one assigned item; a class with nothing emitting there (electric equipment, time 0, nothing assigned) gets a zero row, so that an earlier profile does not remain. Assigned items that cannot be calculated (no emission factor for their stage, power and fuel, invalid input, or hybrid fuel, which is not supported) stop the export unless the user confirms; rows exported anyway are marked "incomplete" in their `source`. The application also asks before it replaces a row of the user's own (not identical to a shipped row and not written by the application) or sets a row with emissions to zero. Details: [GSE application: Updating a study](../../gse_application/README.md#updating-a-study).
+
+## Scope
+
+The gate profiles hold the exhaust of the equipment at the stand, per arrival and per departure (ICAO Doc 9889, Appendix 2 to Chapter 3, section 2). They do not include:
+
+- airside vehicle traffic on the service roads, including the travel of tractors and trucks to and from the stand (section 3 of that appendix; ICAO treats it like road traffic);
+- maintenance operations (ICAO's Eq. 3-A2-5 includes them as a third type of operation);
+- evaporative VOC of aircraft refuelling and de-icing (sections 4 and 5), and fuel farms (Appendix 3);
+- the APU and main engine start, calculated separately ([Aircraft emissions](AIRCRAFT_EMISSIONS.md#apu-gse-and-engine-start)); see [Assumptions](#assumptions-and-their-effect), item 12, for the overlap of APU and GPU;
+- piston aircraft (PROPELLER) and helicopters, which get no gate profile: this is a gap of the defaults, not a statement that they use no equipment;
+- non-volatile particle number (nvPM), which ICAO's Zurich example gives and which the PM10 mass here does not provide;
+- CO2, which `default_gate_profiles` has no column for; the GSE application computes fuel and CO2 as a check only ([Fuel and CO2 check](#fuel-and-co2-check)).
+
+Electric equipment counts as zero: no exhaust at the stand, which is the boundary of a local air quality inventory, not the emissions of producing the electricity. Vehicles with on-road certified engines (cars, buses, many catering, lavatory and fuel trucks; Table 3-A2-1) get the non-road factors here; ICAO notes that on-road engines are regulated differently (Chapter 2, 2.4.11 to 2.4.13), so their factors are an approximation.
+
+## Relation to ICAO Doc 9889
+
+The latest edition is the third (2023), with Corrigendum 1 of 1 March 2024. The GSE application follows its sophisticated approach (Appendix 2 to Chapter 3, 2.18 to 2.20): emissions per item and per aircraft operation from power, load factor, emission factor, time and deterioration factor (Eq. 3-A2-5). Differences:
+
+| ICAO Doc 9889 | Here | Reason |
+|---|---|---|
+| Eq. 3-A2-5 per unit | times `count` units | several units of a type at one aircraft |
+| Emission factor by engine type, fuel, age and technology (2.8); no source given for the sophisticated approach | EMEP/EEA Guidebook 2023 Tier 3 factors, with its transient adjustment for low load (Table 3-14) | GSE run at low and varying load; the Guidebook is the source ICAO cites for its fuel-based factors (Table 3-A2-5, 2013 edition) |
+| Deterioration factor on all pollutants | not on SOx | SOx follows the fuel sulphur |
+| Operations: arrival, departure, maintenance | arrival and departure | `default_gate_profiles` has no maintenance operation |
+| Stand properties as separate attributes: boarding bridge, fixed 400 Hz, pre-conditioned air, hydrant, self-powered breakaway (Table 3-A2-3) | three gate types (PIER, REMOTE, CARGO), each a bundle of these properties | the gate type is the only stand attribute OpenALAQS has; see [Assumptions](#assumptions-and-their-effect), item 11 |
+| Aircraft groups: wide-body, narrow-body, small commuter, cargo, general aviation (Table 3-A2-2) | OpenALAQS aircraft groups; cargo is a gate type | see [Assumptions](#assumptions-and-their-effect), items 10 and 11 |
+
+The test suite reproduces ICAO's two worked examples with the application's formula: passenger stairs over a year (2.17), 513 712.5 g NOx as printed; one stair operation (2.20), 11.59 g NOx, where ICAO prints 11.61 g (45 x 0.25 x 6.0 x 1.03 x 10/60 = 11.5875).
 
 ## Default gate profiles
 
@@ -77,11 +111,24 @@ These comparisons are not a validation. The Zurich values are not independent of
 
 The wide-body values are below Zurich's (about 40 % of its NOx); see [Assumptions](#assumptions-and-their-effect), item 3. The defaults were not adjusted to agree with Zurich or any other airport.
 
+### Fuel and CO2 check
+
+The application also computes the fuel the equipment burns (energy x the Guidebook's fuel consumption of the factor row x its transient adjustment for fuel) and the CO2 (3.16 kg per kg of diesel, 3.197 for gasoline; ICAO Table 3-A2-5). Per turnaround (arrival and departure, GSE and GPU), against Zurich's CO2 and NOx (ICAO Table 3-A2-4, GSE technology 2005 to 2020); Zurich's fuel is taken as its CO2 / 3.16, an approximation for its fleet of gasoline, diesel, CNG and electric equipment:
+
+| Gate type, aircraft group | Fuel (kg) | CO2 (kg) | Zurich CO2 (kg) | CO2 / Zurich | NOx (g) | NOx per kg fuel (g) | Zurich NOx per kg fuel (g) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Pier, Jet Small | 10.5 | 33.3 | 17.2 | 1.93 | 102 | 9.7 | 27.6 |
+| Remote, Jet Small | 13.4 | 42.3 | 17.2 | 2.46 | 106 | 7.9 | 27.6 |
+| Pier, Jet Large | 22.0 | 69.6 | 41.5 | 1.68 | 150 | 6.8 | 30.5 |
+| Remote, Jet Large | 27.3 | 86.1 | 41.5 | 2.08 | 158 | 5.8 | 30.5 |
+
+Reproduce with `python gse_application/model/database/build_default_gate_profiles.py --fuel-check`. The defaults burn about twice the fuel of Zurich's example, and emit 3 to 5 times less NOx per kg of fuel. Possible reasons, not resolved without matched data: more combustion equipment and fewer electric units than Zurich, longer engine-on times or higher load factors than Zurich's operations, and emission factors (Stage IIIB to V) that assume the after-treatment works at low load: the Guidebook gives no transient adjustment from Stage IIIB on. For comparison, ICAO's European average for diesel GSE (Table 3-A2-5, from the Guidebook 2013) is 32.8 g NOx per kg of fuel. Where the airport's handlers report their fuel use, this check is the most direct test of a study's assumptions: compare the fuel of the assigned equipment over a year with the fuel records, for the same equipment and stands.
+
 The profiles shipped with 5.4.4 and earlier (54 rows, labelled "ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)"; the data behind them are not in the repository) gave 0.4 to 2.4 kg NOx per turnaround at pier and remote stands, and no GSE or GPU emissions for cargo widebodies.
 
 ### Turnarounds
 
-The shipped profiles are computed from the turnarounds in [`default_turnarounds.csv`](../../gse_application/model/database/default_turnarounds.csv). Operating times are the default times per turnaround that ACRP Report 149 proposes (Table 7 for passenger aircraft, Table 8 for cargo aircraft), one unit per equipment type as in those tables. Equipment that works at arrival and at departure gets half of the time at each (an allocation assumption, item 9 below). Minutes per turnaround:
+The shipped profiles are computed from the turnarounds in [`default_turnarounds.csv`](../../gse_application/model/database/default_turnarounds.csv). Operating times are the default times per turnaround that ACRP Report 149 proposes (Table 7 for passenger aircraft, Table 8 for cargo aircraft), one unit per equipment type as in those tables, except the passenger stairs at REMOTE stands: two units (front and rear door), three for JET LARGE. Equipment that works at arrival and at departure gets half of the time at each (an allocation assumption, item 9 below). Minutes per turnaround:
 
 | Equipment | Narrow-body (JET SMALL, JET REGIONAL) | Wide-body (JET MEDIUM, JET LARGE) | Small-body (TURBOPROP) | Cargo, wide-body | Cargo, other groups |
 |---|---|---|---|---|---|
@@ -99,6 +146,8 @@ The shipped profiles are computed from the turnarounds in [`default_turnarounds.
 | Passenger stairs (REMOTE) | 2 x 6 | 2 x 6 (JET LARGE 3 x 6) | built-in | | |
 
 JET BUSINESS gets only a fuel truck (9 min), plus the GPU at REMOTE stands and the narrow-body cargo set at CARGO stands (ICAO Table 3-A2-2: general aviation has limited handling). The stairs take ICAO's typical 2 to 10 minutes per turn (Table 3-A2-1); ACRP did not observe stairs.
+
+Two times lie outside ICAO's typical service times (Table 3-A2-1, 10 to 50 minutes for loaders): the wide-body cargo main deck loader (91 min) and the belt loader of narrow-body cargo aircraft (4 min). Both are ACRP's Table 8 values and are kept as published; ICAO's ranges are typical values, not limits. CARGO JET BUSINESS and TURBOPROP take the narrow-body cargo set: it applies only to the movements at CARGO gates, not to all such aircraft.
 
 ### Turnaround times for comparison
 
@@ -144,7 +193,7 @@ The application's own data are in `gse_application/model/database/`; how to rebu
 
 ## Assumptions and their effect
 
-The assumptions are choices for an illustrative default, to be replaced by the airport's data; none is a general fact about airports.
+The assumptions are choices for an illustrative default, to be replaced by the airport's data; none is a general fact about airports and none is prescribed by ICAO.
 
 | # | Assumption | Effect | What to do in a study |
 |---|---|---|---|
@@ -157,7 +206,9 @@ The assumptions are choices for an illustrative default, to be replaced by the a
 | 7 | Load factors are ICAO's typical values (Table 3-A2-1) or those of the earlier default list: mostly 0.25; air climate unit and baggage tractor 0.5; fuel trucks and cabin cleaning 0.1. The GPU's are derived from Zurich's fuel data: 0.2 (narrow-body, small-body, business) and 0.3 (wide-body). | Published load factors differ by more than ten times for the same equipment (ACRP Table 19: baggage tractor 0.02 to 0.55). The lowest (NESCAUM 2003) were computed from the fuel the equipment used over its hours of use, idling included, which is how ACRP's times are counted (engine on). Zurich's GPU figures point the same way: 19.1 kg CO2 per hour for short-haul aircraft (Flughafen Zürich 2018, Table 10) is 6.0 kg diesel per hour, about 20 to 24 kW, or a load factor of 0.14 to 0.17 for the 142 kW default GPU (0.29 to 0.34 for long-haul, 38.2 kg CO2/h); the rating of Zurich's GPUs is not stated. ICAO's 0.5, the top of its 15 to 50 % range, would give the GPU of a narrow-body REMOTE turnaround 17 g NOx instead of 7 g. The 0.2 and 0.3 are provisional: the derivation is indirect (unknown rating and specific fuel consumption of Zurich's GPUs) and is not a calibration. Load factors and times must share one basis: ACRP's engine-on times include idling, so load factors from productive work only would overestimate. | Use load factors from fuel records or data loggers of the airport's equipment; for the GPU, the fuel used per hour of operation gives it directly. |
 | 8 | Emission factors are European averages for engines in service; no deterioration (factor 1). | The Guidebook gives deterioration factors as a function of engine age and life (Table 3-11); old engines emit more. | Set the deterioration factor of old equipment. |
 | 9 | Equipment that works at arrival and at departure gets half of its time at each. | The total per turnaround does not change; the split between the arrival and the departure hour does. | Split the time as observed where hourly results matter. |
-| 10 | Cargo groups other than wide-body take ACRP's narrow-body cargo set; JET BUSINESS gets minimal service. | Extrapolations, not observations. | Use the airport's handling of these groups. |
+| 10 | Cargo groups other than wide-body take ACRP's narrow-body cargo set; JET BUSINESS gets minimal service. JET MEDIUM and JET LARGE share the wide-body set, JET REGIONAL the narrow-body set. | Extrapolations, not observations. | Use the airport's handling of these groups. |
+| 11 | The gate type stands for a set of stand properties (ICAO Table 3-A2-3): PIER has a boarding bridge, fixed 400 Hz power and pre-conditioned air, and needs pushback; REMOTE has none of these, allows self-powered breakaway and gets stairs and a GPU; CARGO is a stand for freighters with a GPU and pushback. | A stand that differs (a remote stand with fixed power, a pier stand without pre-conditioned air) gets the wrong equipment. | Give such stands the gate type whose equipment they need, or assign the equipment of each gate type to match its stands; ICAO's properties are listed in [Recommendations](#recommendations-for-a-study), item 2. |
+| 12 | At REMOTE stands both the APU (OpenALAQS default times from `default_apu_times`: 19 min at arrival and 22 min at departure for jets other than JET BUSINESS) and the GPU (17.5 or 27.5 min per operation) run. | Both supply power to the aircraft; where one replaces the other, part of the energy is counted twice. ICAO's APU estimates are 0.23 to 0.26 h per cycle with gate power and 0.87 h (narrow-body) or 1.0 to 1.5 h (wide-body) without (Doc 9889, Appendix 1 to Chapter 3, Table 3-A1-4). At PIER stands the defaults are consistent: no GPU, and APU times of at most 3 min at arrival and 8 min at departure. | Set the APU times (`default_apu_times`, or `apu_code`) and the GPU together, from the airport's rules on APU use. |
 
 ## Sensitivity
 
@@ -189,11 +240,12 @@ The engine technology and the fuel of the belt loaders and stairs move the resul
 ## How the data were checked
 
 - The source tables were compared cell by cell with the text of the published PDFs: Guidebook Table 3-6 (550 cells, pages 37 to 38), Table 3-8 rows SN3 and SN4 (108 cells, pages 39 to 40), Table 3-14 (45 cells, page 46); ICAO Doc 9889 Tables 3-A2-1 (page 3-A2-3) and 3-A2-4 (page 3-A2-6); ACRP Report 149 Tables 6 to 8 (pages 36 to 45). No differences.
-- The shipped profiles are rebuilt from the data by a script, and the test suite checks that the shipped table equals its output, that every stage has a factor at every power and fuel, that the factor table has no overlapping or incomplete rows, that SOx follows the fuel sulphur, the grams of one item computed by hand from the Guidebook's printed values, the ACRP times of the turnarounds, and that OpenALAQS (plugin) computes from the exported profiles the grams the application computed.
+- The equipment powers and load factors were compared with ICAO Doc 9889 Table 3-A2-1: they match its values or lie within its ranges, except the cargo loaders (62 and 59 kW against 60), cargo delivery (33 against 30) and the lavatory and water trucks (110 against 120), all values of the 5.4.4 list; the towbarless tugs (not in the table; manufacturer data); and items without a row in the table, with the values of the 5.4.4 list: cabin cleaning truck, van and vehicle, gear-mounted pushback tractor, line maintenance truck and the cleaning generators.
+- The shipped profiles are rebuilt from the data by a script, and the test suite checks that the shipped table equals its output, that every stage has a factor at every power and fuel, that the factor table has no overlapping or incomplete rows, that SOx follows the fuel sulphur, the grams of one item computed by hand from the Guidebook's printed values, the ACRP times of the turnarounds, ICAO's two worked examples, the fuel and CO2 check table above, and that OpenALAQS (plugin) computes from the exported profiles the grams the application computed.
 
 ## References
 
-- ICAO (2023). *Airport Air Quality Manual*, Doc 9889, 3rd edition. Appendix 2 to Chapter 3, Aircraft handling emissions. [PDF](https://www.icao.int/sites/default/files/environmental-protection/Documents/Publications/9889_cons_en.pdf)
+- ICAO (2023). *Airport Air Quality Manual*, Doc 9889, 3rd edition, with Corrigendum 1 (1 March 2024). Chapter 2 (2.4.11 to 2.4.13), Appendix 1 to Chapter 3 (APU, Table 3-A1-4), Appendix 2 to Chapter 3 (Aircraft handling emissions), Chapter 4 (4.2.9, 4.3). [PDF](https://www.icao.int/sites/default/files/environmental-protection/Documents/Publications/9889_cons_en.pdf)
 - KB Environmental Sciences (2015). *Improving Ground Support Equipment Operational Data for Airport Emissions Modeling*. ACRP Report 149, Transportation Research Board. [doi:10.17226/22084](https://doi.org/10.17226/22084)
 - EEA (2023). *EMEP/EEA air pollutant emission inventory guidebook 2023*, chapter 1.A.4 Non-road mobile machinery. [Chapter](https://www.eea.europa.eu/en/analysis/publications/emep-eea-guidebook-2023/part-b-sectoral-guidance-chapters/1-energy/1-a-combustion/1-a-4-non-road)
 - Sznajderman, L., Ramírez-Díaz, G., Di Bernardi, C. A. (2021). Influence of the Apron Parking Stand Management Policy on Aircraft and Ground Support Equipment (GSE) Gaseous Emissions at Airports. *Aerospace* 8(3), 87. [doi:10.3390/aerospace8030087](https://doi.org/10.3390/aerospace8030087)

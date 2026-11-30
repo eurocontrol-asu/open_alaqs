@@ -194,6 +194,48 @@ def sensitivity():
     return "\n".join(lines)
 
 
+# ICAO Doc 9889 (3rd ed., 2023), Table 3-A2-4, Zurich Airport, GSE
+# technology 2005 to 2020, per cycle: CO2 and NOx in kg.
+ZURICH_2005_2020 = {"narrow": (17.2, 0.150), "wide": (41.5, 0.400)}
+FUEL_CHECK_STANDS = (
+    ("PIER", "JET SMALL", "narrow"),
+    ("REMOTE", "JET SMALL", "narrow"),
+    ("PIER", "JET LARGE", "wide"),
+    ("REMOTE", "JET LARGE", "wide"),
+)
+
+
+def fuel_check():
+    """Markdown table: fuel, CO2 and NOx per turnaround (arrival plus
+    departure, GSE plus GPU) against Zurich's CO2 and NOx (ICAO Doc 9889
+    Table 3-A2-4). Zurich's fuel is its CO2 divided by 3.16 kg/kg (diesel,
+    ICAO Table 3-A2-5), an approximation for its mixed fleet."""
+    factors = _read(HERE / "default_emission_factors.csv")
+    rows, missing = emissions.calculate(_assignments(), factors)
+    if missing:
+        raise SystemExit(missing)
+    lines = [
+        "| Gate type, aircraft group | Fuel (kg) | CO2 (kg) | Zurich CO2 (kg) "
+        "| CO2 / Zurich | NOx (g) | NOx per kg fuel (g) | Zurich NOx per kg fuel (g) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for gate_type, ac_group, body in FUEL_CHECK_STANDS:
+        sel = [
+            r for r in rows if (r["gate_type"], r["ac_group"]) == (gate_type, ac_group)
+        ]
+        fuel = sum(r["fuel_kg"] for r in sel)
+        co2 = sum(r["co2_kg"] for r in sel)
+        nox = sum(r["nox"] for r in sel)
+        z_co2, z_nox = ZURICH_2005_2020[body]
+        z_fuel = z_co2 / (emissions.CO2_G_PER_KG["Diesel"] / 1000.0)
+        lines.append(
+            f"| {gate_type.title()}, {ac_group.title()} | {fuel:.1f} | {co2:.1f} | "
+            f"{z_co2:.1f} | {co2 / z_co2:.2f} | {nox:.0f} | {nox / fuel:.1f} | "
+            f"{1000 * z_nox / z_fuel:.1f} |"
+        )
+    return "\n".join(lines)
+
+
 def sync(path):
     """Replace default_gate_profiles in one database by the CSV rows."""
     rows = _read(PROFILES)
@@ -237,9 +279,17 @@ def main():
         action="store_true",
         help="print the sensitivity table of the documentation and stop",
     )
+    parser.add_argument(
+        "--fuel-check",
+        action="store_true",
+        help="print the fuel and CO2 check of the documentation and stop",
+    )
     args = parser.parse_args()
     if args.sensitivity:
         print(sensitivity())
+        return
+    if args.fuel_check:
+        print(fuel_check())
         return
     profiles = build()
     with open(PROFILES, "w", newline="") as f:

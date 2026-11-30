@@ -130,15 +130,27 @@ ISO 8601.
   two rows for one category and class, shows each change in a dry run, and
   makes a backup with SQLite's backup API inside one locked transaction.
 
+- GSE application: the calculation also gives, per category, the fuel burnt
+  and its CO2 (fuel consumption of the Guidebook factors, CO2 per kg of fuel
+  from ICAO Doc 9889 Table 3-A2-5), as a check against an airport's fuel
+  records; they are not written to `default_gate_profiles`.
+  `build_default_gate_profiles.py --fuel-check` prints them per turnaround
+  against ICAO's Zurich example.
+
 ### Documentation
 
 - New page [Ground support equipment](documents/methods/GROUND_SUPPORT_EQUIPMENT.md):
   how GSE and GPU emissions are calculated, the default gate profiles and the
-  GSE application's default data with their sources, ten assumptions with
-  their effect, a sensitivity table (engine stage, load factors,
-  equipment-minutes, deterioration, gasoline belt loaders and stairs,
-  electric GPU), recommendations for replacing the defaults in a study, and
-  how the data were checked. [Upgrading from 5.4.4](documents/user/UPGRADING.md#upgrading-from-544)
+  GSE application's default data with their sources, what the profiles
+  include and leave out, how the method relates to ICAO Doc 9889 (3rd
+  edition with Corrigendum 1), twelve assumptions with their effect (among
+  them the gate type as a bundle of stand properties, and APU and GPU both
+  running at remote stands), a fuel and CO2 check against ICAO's Zurich
+  example, a sensitivity table (engine stage, load factors, equipment-minutes,
+  deterioration, gasoline belt loaders and stairs, electric GPU),
+  recommendations for replacing the defaults in a study, and how the data
+  were checked. It states that OpenALAQS puts the gate emissions of a
+  movement in the period of its runway time. [Upgrading from 5.4.4](documents/user/UPGRADING.md#upgrading-from-544)
   lists what changes for existing studies.
 
 ### Tests
@@ -149,7 +161,9 @@ ISO 8601.
   table validation, deterioration and SOx, the movement editor).
 - New: `test_gse_application_default_data` (default factors, equipment and
   profiles against their sources and builders, one item by hand from the
-  Guidebook, sulphur parameter, sensitivity table, `apply_gate_profiles`).
+  Guidebook, ICAO Doc 9889's worked examples 2.17 and 2.20, fuel and CO2 by
+  hand and the documented fuel check, sulphur parameter, sensitivity table,
+  `apply_gate_profiles`).
 
 ## [5.4.4] - 2026-11-24
 
