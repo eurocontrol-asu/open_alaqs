@@ -98,7 +98,8 @@ ISO 8601.
   calm, variable and missing directions as 999 (used by AUSTAL as 279 deg),
   true-north hours as 999 too, and hours without meteorology as a neutral
   hour at 0.7 m/s from 999 deg. Both series writers now apply AUSTAL's own
-  AKTerm conversion (`TalAKT.c`, AUSTAL 3.3.0), in the new shared module
+  AKTerm conversion, ported from its source (`TalAKT.c`, AUSTAL 3.3.0; not
+  yet compared run by run with the AUSTAL program), in the new shared module
   `open_alaqs/core/tools/austal_series_meteo.py`:
   - a calm is speed 0, whatever the direction; calms of 1 or 2 hours between
     hours with wind get the direction interpolated, longer calms one drawn
@@ -113,11 +114,16 @@ ISO 8601.
     the averages and reports the availability. The hours added to complete
     the first and last day are invalid hours too;
   - speeds below 0.75 m/s are written as 0.7 m/s; north as 360;
-  - a negative or infinite speed, a negative or infinite direction and an
-    infinite Obukhov length are no data (an hour without meteorology), not a
-    calm or a variable wind; a mixing height that is not a positive number is
-    left out; a row without an Obukhov length (or with NaN) stays neutral,
-    99999 m, in all three readers.
+  - a negative or infinite speed, a speed above 150 m/s, a negative or
+    infinite direction with wind and an Obukhov length that is infinite or
+    would be written as 0.0 are no data (an hour without meteorology), not a
+    calm or a variable wind; a row without an Obukhov length (or with NaN)
+    stays neutral, 99999 m, in all three readers;
+  - the mixing height column (with Include Mixing Height) is written as
+    given when positive and as 0 otherwise, so AUSTAL computes its own; a
+    gap hour takes it from its two neighbours only; invalid hours get 0.
+    Before, a row without one gave 914.4 m (3000 ft), and the hours added
+    to complete a day 914.4 m.
   Random choices use a fixed seed (11111, AUSTAL's own), so the same input
   gives the same file. Both writers log the hours changed and warn below
   90 % valid hours (TA Luft).

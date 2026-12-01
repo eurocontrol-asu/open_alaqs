@@ -68,7 +68,7 @@ import csv as _csv
 import os
 from collections import defaultdict
 from datetime import datetime, timedelta
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import geopandas as gpd
 
@@ -252,7 +252,10 @@ def parse_meteo_csv(path: str) -> Dict[datetime, "AmbientCondition"]:
                 "ObukhovLength": _safe_float(
                     row.get("ObukhovLength(m)"), NEUTRAL_OBUKHOV_LENGTH_M
                 ),
-                "MixingHeight": _safe_float(row.get("MixingHeight(m)"), 914.4),
+                # None when empty: the AUSTAL writer then writes hm = 0
+                # (AUSTAL computes its own); AmbientCondition keeps 3000 ft
+                # for the emission code
+                "MixingHeight": _safe_float(row.get("MixingHeight(m)"), None),
                 "SpeedOfSound": 340.29,
             }
             result[ts] = AmbientCondition(ac_dict)
@@ -268,7 +271,7 @@ def parse_meteo_csv(path: str) -> Dict[datetime, "AmbientCondition"]:
 # ---------------------------------------------------------------------------
 
 
-def _safe_float(value, default: float = 0.0) -> float:
+def _safe_float(value, default: Optional[float] = 0.0) -> Optional[float]:
     """Convert value to float, returning default on any failure."""
     try:
         return float(value)

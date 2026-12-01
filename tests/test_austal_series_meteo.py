@@ -212,8 +212,76 @@ def test_calm_with_any_direction_is_still_a_calm():
 
 @pytest.mark.parametrize("hm", [INF, float("nan"), -5.0, 0.0, "x"])
 def test_mixing_height_not_finite_positive_is_not_given(hm):
+    """Written as 0 (A.HM_NOT_GIVEN): AUSTAL then computes its own."""
     *_, hms, stats = A.series_wind([90], [3.0], [50], 0.1, mixing_heights=[hm])
-    assert hms == [None] and stats["invalid"] == 0
+    assert hms == [A.HM_NOT_GIVEN] == [0.0] and stats["invalid"] == 0
+    assert stats["hm_not_given"] == 1
+    assert "hm = 0" in A.mixing_height_message(stats)
+
+
+def test_mixing_height_given_is_written_and_invalid_hour_gets_zero():
+    *_, hms, stats = A.series_wind(
+        [90, None, None, None, 90],
+        [3.0, None, None, None, 3.0],
+        [50] * 5,
+        0.1,
+        mixing_heights=[800, 914.4, 914.4, 914.4, 600],
+    )
+    assert hms == [800, 0.0, 0.0, 0.0, 600]  # 3-hour gap: invalid hours
+    assert stats["hm_not_given"] == 0 and A.mixing_height_message(stats) is None
+
+
+@pytest.mark.parametrize(
+    "neighbours, expected",
+    [
+        ([800, 600], 700.0),  # both given: interpolated
+        ([None, 600], 0.0),  # one missing: not the gap row's own 999
+        ([800, None], 0.0),
+        ([None, None], 0.0),
+    ],
+)
+def test_gap_hour_mixing_height_only_from_its_neighbours(neighbours, expected):
+    """A gap hour takes its mixing height from its two neighbours or has
+    none; the value on the gap row itself (here 999, a placeholder) is not
+    kept."""
+    _, spd, lms, hms, stats = A.series_wind(
+        [90, None, 90],
+        [2.0, None, 2.0],
+        [50, 0, 50],
+        0.1,
+        mixing_heights=[neighbours[0], 999, neighbours[1]],
+    )
+    assert stats["gap_interpolated"] == 1 and spd[1] == 2.0
+    assert hms[1] == expected
+    assert stats["hm_not_given"] == (expected == 0.0) + sum(
+        v is None for v in neighbours
+    )
+
+
+@pytest.mark.parametrize("lm", [0.01, -0.01, 0.049, -0.049])
+def test_obukhov_length_written_as_zero_is_no_data(lm):
+    """|L| < 0.05 m would be written as 0.0 (lm%7.1f), AUSTAL's code for an
+    hour without data, so it is no data as input already."""
+    _, _, lms, _, stats = A.series_wind([90] * 4, [3.0] * 4, [lm] * 4, 0.1)
+    assert lms == [0.0] * 4 and stats["invalid"] == 4
+    assert all(f"{v:7.1f}".strip() in ("0.0", "-0.0") for v in lms)
+
+
+@pytest.mark.parametrize("lm", [0.05, -0.05, 0.1])
+def test_smallest_obukhov_length_written_is_not_zero(lm):
+    _, _, lms, _, stats = A.series_wind([90], [3.0], [lm], 0.1)
+    assert stats["invalid"] == 0 and float(f"{lms[0]:7.1f}") != 0.0
+
+
+@pytest.mark.parametrize("speed", [1e308, 150.1, 1e6])
+def test_speed_above_maximum_is_no_data(speed):
+    _, _, lms, _, stats = A.series_wind([90], [speed], [50], 0.1)
+    assert lms == [0.0] and stats["invalid"] == 1
+
+
+def test_speed_at_maximum_is_kept():
+    _, spd, _, _, stats = A.series_wind([90], [A.U_MAX], [50], 0.1)
+    assert spd == [A.U_MAX] and stats["invalid"] == 0
 
 
 @pytest.mark.parametrize("z0", [0.0, -0.1, INF, float("nan"), None])

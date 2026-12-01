@@ -57,6 +57,18 @@ U_LOW = 0.75  # TatUlow
 U_REF = 1.25  # TatUref: upper limit of "low wind" for the calm distribution
 DR = 5.0  # half width (degrees) of the spread of a drawn calm direction
 DEFAULT_SEED = 11111  # TalAKT.c line 68
+# Not AUSTAL's: a speed above U_MAX is no data. AUSTAL sets no upper limit;
+# this one lies above any measured hourly mean wind and above the METAR
+# converter's own bound (250 kt, 128.6 m/s), and keeps absurd values (1e308)
+# from failing in the rounding.
+U_MAX = 150.0
+# An Obukhov length written as 0.0 (lm%7.1f) is AUSTAL's code for an hour
+# without data, so a length that rounds to it is no data already as input.
+LM_WRITTEN_ZERO = 0.05
+# Mixing height written when none is given: AUSTAL then computes its own from
+# u* and L (TalBlm.c, BlmParam: "if (hma <= 0) hm = getHm(ust, lmo)"), as it
+# does for an AKTerm, whose mixing height it never reads.
+HM_NOT_GIVEN = 0.0
 
 # TA Luft roughness classes and Obukhov lengths per Klug/Manier class
 # (TalInp.c lines 155 to 162). Rows: class 1 (I, very stable) to 6 (V, very
@@ -122,7 +134,8 @@ class Hour:
     mixing height as given (hm may be None); source, gap, raised: set by
     convert(). `source` says where the direction came from; `gap` is True
     for an hour filled by the gap rule (its speed, class, lm and hm are
-    interpolated) whatever its direction then becomes; `raised` is True when
+    interpolated, hm only when both neighbours have one; the hour's own hm,
+    if any, is dropped) whatever its direction then becomes; `raised` is True when
     the minimum-speed rule changed the speed.
     """
 
@@ -223,8 +236,13 @@ def _fill_gap_hour(g: Hour, h1: Hour, h2: Hour, w1: float, w2: float, z0: float)
     g.ra = None if r1 is None else _wrap((w1 * r1 + w2 * r2) / w)
     g.cls = int(0.5 + (w1 * h1.cls + w2 * h2.cls) / w)
     g.lm = lm_of_class(z0, g.cls)
-    if h1.hm is not None and h2.hm is not None:
-        g.hm = (w1 * h1.hm + w2 * h2.hm) / w
+    # A gap hour takes everything from its neighbours: its own mixing height
+    # (often a placeholder of a row added to fill the period) is not kept.
+    g.hm = (
+        (w1 * h1.hm + w2 * h2.hm) / w
+        if h1.hm is not None and h2.hm is not None
+        else None
+    )
     if g.ua <= 0:
         g.kind = CALM
     elif g.ra is None:
@@ -327,7 +345,7 @@ def convert(
     at least U_MIN; invalid hours keep valid == False (write them with
     Obukhov length 0). An interpolated gap hour gets the class interpolated
     as AUSTAL does and lm = lm_of_class(z0, cls); hm is interpolated
-    linearly when both neighbours have one.
+    linearly when both neighbours have one, otherwise None.
     """
     rng = rng or random.Random(DEFAULT_SEED)
     _step3_variable(hours, rng)
@@ -361,18 +379,22 @@ def series_wind(
     """Wind and stability to write into series.dmna, from the meteorology as
     given. Used by both series writers.
 
-    An hour is without data (gap rule) when `missing` says so, when its speed
-    is missing, not finite or negative, when its direction is missing, not
-    finite or negative while the speed is not 0, or when its Obukhov length
-    is missing, not finite or 0 (AUSTAL's own code for a missing hour).
+    An hour is without data (gap rule: interpolated in a gap of 1 or 2
+    hours, otherwise invalid) when `missing` says so, when its speed is
+    missing, not finite, negative or above U_MAX, when its direction is
+    missing, not finite or negative while the speed is not 0, or when its
+    Obukhov length is missing, not finite or would be written as 0.0
+    (|L| < 0.05 m; 0 is AUSTAL's own code for a missing hour). A speed of 0
+    is a calm whatever the direction (AUSTAL reads no direction for a calm).
     Direction 999 (or any value above 360) with wind is a variable wind. A
     mixing height that is not a finite positive number is treated as not
     given. Raises ValueError for a roughness length z0 that is not a finite
     positive number.
 
     Returns (directions, speeds, obukhov, mixing_heights, stats) where the
-    first four are lists to write (obukhov 0 for an invalid hour; mixing
-    heights None where none was given) and stats counts the hours by what
+    first four are the lists to write as they are (obukhov 0 for an invalid
+    hour; mixing height HM_NOT_GIVEN, 0, where none is given or the hour is
+    invalid, so AUSTAL computes its own) and stats counts the hours by what
     was done to them.
     """
     z0 = _finite(z0)
@@ -387,12 +409,16 @@ def series_wind(
         hm = _finite(hms[i])
         if hm is not None and hm <= 0:
             hm = None
-        if ua is not None and ua < 0:
+        if ua is not None and not 0 <= ua <= U_MAX:
             ua = None  # a negative speed is no data, not a calm
         if ra is not None and ra < 0:
             ra = None  # not a direction (0 to 360, or above 360: variable)
         no_data = (
-            missing[i] or ua is None or (ra is None and ua != 0) or lm in (None, 0.0)
+            missing[i]
+            or ua is None
+            or (ra is None and ua != 0)
+            or lm is None
+            or abs(lm) < LM_WRITTEN_ZERO
         )
         if no_data:
             hours.append(Hour(ua=None, ra=None, valid=False, hm=hm))
@@ -426,7 +452,10 @@ def series_wind(
     dirs = [h.ra if h.valid else 0.0 for h in hours]
     spd = [h.ua if h.valid else 0.0 for h in hours]
     lms = [h.lm if h.valid else 0.0 for h in hours]
-    hm_out = [h.hm for h in hours]
+    hm_out = [h.hm if h.valid and h.hm is not None else HM_NOT_GIVEN for h in hours]
+    stats["hm_not_given"] = sum(
+        1 for h in hours if h.valid and h.hm is None
+    )  # valid hours whose mixing height AUSTAL computes
     return dirs, spd, lms, hm_out, stats
 
 
@@ -451,6 +480,18 @@ def availability_message(stats: dict) -> Optional[str]:
         f"{stats['variable_drawn']} variable direction(s) drawn, "
         f"{stats['speed_raised']} speed(s) set to {U_MIN} m/s; "
         f"availability {100.0 * stats['availability']:.1f} %"
+    )
+
+
+def mixing_height_message(stats: dict) -> Optional[str]:
+    """A log line for a series with an hm column, or None."""
+    n = stats.get("hm_not_given", 0)
+    if not n:
+        return None
+    return (
+        f"series.dmna: {n} valid hour(s) without a mixing height (missing, "
+        "not a positive number, or a gap hour without two neighbours that "
+        "have one) written as hm = 0; AUSTAL computes its own for them"
     )
 
 
