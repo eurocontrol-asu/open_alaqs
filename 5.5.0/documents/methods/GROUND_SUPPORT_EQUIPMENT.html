@@ -1,0 +1,3238 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Airport local air quality studies with the OpenALAQS QGIS plugin and AUSTAL">
+      
+      
+      
+        <link rel="canonical" href="https://eurocontrol-asu.github.io/open_alaqs/5.5.0/documents/methods/GROUND_SUPPORT_EQUIPMENT.html">
+      
+      
+        <link rel="prev" href="HELICOPTERS.html">
+      
+      
+        <link rel="next" href="STATIONARY_AND_ROAD.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Ground support equipment - OpenALAQS documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ground-support-equipment" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="OpenALAQS documentation" class="md-header__button md-logo" aria-label="OpenALAQS documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OpenALAQS documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Ground support equipment
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/eurocontrol-asu/open_alaqs" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    eurocontrol-asu/open_alaqs
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../index.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Home
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../user/USER_GUIDE.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Using OpenALAQS
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="AIRCRAFT_EMISSIONS.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Methods
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../user/WITHOUT_QGIS.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Command line
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../validation/VALIDATION_GUIDE.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Validation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../developer/CODE_FLOW.html" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Maintainers
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="OpenALAQS documentation" class="md-nav__button md-logo" aria-label="OpenALAQS documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OpenALAQS documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/eurocontrol-asu/open_alaqs" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    eurocontrol-asu/open_alaqs
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_1" id="__nav_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Home
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../GLOSSARY.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using OpenALAQS
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using OpenALAQS
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user/USER_GUIDE.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user/TUTORIAL_ROTTERDAM.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial: Rotterdam The Hague
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user/INPUT_FORMATS.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Input formats
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user/DISPERSION_AUSTAL.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dispersion with AUSTAL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AUSTAL/AUSTAL.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AUSTAL installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user/UPGRADING.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user/TROUBLESHOOTING.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user/TRAINING_COURSE_ERRATA.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training course: errata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Methods
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Methods
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="AIRCRAFT_EMISSIONS.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aircraft emissions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ATMOSPHERE_ALOFT.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ambient conditions aloft
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="HELICOPTERS.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helicopters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ground support equipment
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="GROUND_SUPPORT_EQUIPMENT.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ground support equipment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calculation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#relation-to-icao-doc-9889" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Relation to ICAO Doc 9889
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#default-gate-profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Default gate profiles
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Default gate profiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#result-per-turnaround" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Result per turnaround
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#comparison-with-published-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparison with published values
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fuel-and-co2-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fuel and CO2 check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#turnarounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turnarounds
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#turnaround-times-for-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turnaround times for comparison
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#defaults-of-the-gse-application" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Defaults of the GSE application
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Defaults of the GSE application">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#emission-factors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Emission factors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#equipment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Equipment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#assumptions-and-their-effect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Assumptions and their effect
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sensitivity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sensitivity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recommendations-for-a-study" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recommendations for a study
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-data-were-checked" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the data were checked
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="STATIONARY_AND_ROAD.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stationary sources and road traffic
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="REFERENCE_DATA.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../openalaqs_standalone/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Command line
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user/WITHOUT_QGIS.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which tool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../openalaqs_standalone/USAGE.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone: usage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../scripts/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scripts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../scripts/README_metar_to_alaqs_meteo.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    METAR to meteo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../scripts/emissions_austal/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    emissions_austal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../scripts/austal_from_csv/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    austal_from_csv
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gse_application/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GSE application
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../example/training/recipe_config.README.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example configurations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../example/training/training_engine_test_events.README.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example engine test events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Validation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/VALIDATION_GUIDE.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../openalaqs_standalone/validation/tools/CAEP14_VALIDATION.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CAEP14 reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../tools/template_build/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintainers
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Maintainers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer/CODE_FLOW.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code structure and flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer/REGRESSION_PATTERNS.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Regression patterns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer/AIRCRAFT_PROFILES_PROVENANCE.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aircraft profiles provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer/DATASET_PROVENANCE.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    COPERT dataset provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer/DEPRECATIONS.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schema deprecations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer/design/ATMOSPHERE_ALOFT_VALIDATION.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design: atmosphere aloft validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/anp22_profiles/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ANP 2.2 profiles builder
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/test_fixtures/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test fixtures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Summary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calculation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#relation-to-icao-doc-9889" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Relation to ICAO Doc 9889
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#default-gate-profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Default gate profiles
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Default gate profiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#result-per-turnaround" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Result per turnaround
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#comparison-with-published-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparison with published values
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fuel-and-co2-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fuel and CO2 check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#turnarounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turnarounds
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#turnaround-times-for-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turnaround times for comparison
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#defaults-of-the-gse-application" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Defaults of the GSE application
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Defaults of the GSE application">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#emission-factors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Emission factors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#equipment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Equipment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#assumptions-and-their-effect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Assumptions and their effect
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sensitivity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sensitivity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recommendations-for-a-study" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recommendations for a study
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-data-were-checked" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the data were checked
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/eurocontrol-asu/open_alaqs/edit/main/documents/methods/GROUND_SUPPORT_EQUIPMENT.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="ground-support-equipment">Ground support equipment<a class="headerlink" href="#ground-support-equipment" title="Permanent link">&para;</a></h1>
+<p>How OpenALAQS calculates the emissions of ground support equipment (GSE) and ground power units (GPU) at the gate, what the default data shipped with OpenALAQS contain, which assumptions they rest on, and how to replace them with the data of the airport studied.</p>
+<p>Contents:</p>
+<ul>
+<li><a href="#summary">Summary</a></li>
+<li><a href="#calculation">Calculation</a></li>
+<li><a href="#scope">Scope</a></li>
+<li><a href="#relation-to-icao-doc-9889">Relation to ICAO Doc 9889</a></li>
+<li><a href="#default-gate-profiles">Default gate profiles</a></li>
+<li><a href="#defaults-of-the-gse-application">Defaults of the GSE application</a></li>
+<li><a href="#assumptions-and-their-effect">Assumptions and their effect</a></li>
+<li><a href="#sensitivity">Sensitivity</a></li>
+<li><a href="#recommendations-for-a-study">Recommendations for a study</a></li>
+<li><a href="#how-the-data-were-checked">How the data were checked</a></li>
+<li><a href="#references">References</a></li>
+</ul>
+<h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Every new study gets a table <code>default_gate_profiles</code> with one GSE and one GPU emission rate and operating time per gate type (PIER, REMOTE, CARGO), aircraft group and operation (arrival, departure).</li>
+<li>The shipped table describes an <strong>illustrative turnaround, not an airport</strong>. It combines operating times from surveys at US airports (ACRP Report 149), equipment and stand types as described in ICAO Doc 9889, and emission factors of engines in service (EMEP/EEA Guidebook 2023) for an engine technology scenario: the stage in force in 2016 for each item's power, not a measured fleet.</li>
+<li>Per turnaround it gives 0.10 to 0.11 kg NOx for a narrow-body jet and 0.15 to 0.16 kg for a wide-body jet at a pier or remote stand. ICAO's example for Zurich Airport is 0.150 and 0.400 kg.</li>
+<li>The fuel they burn gives 1.7 to 2.5 times the CO2 of Zurich's example, while their NOx per kg of fuel is lower: 6 to 10 g, against about 28 to 31 g inferred for Zurich and 32.8 g in ICAO's European average. Similar NOx per turnaround therefore goes with about twice the fuel; which assumptions cause this is not established (<a href="#fuel-and-co2-check">Fuel and CO2 check</a>).</li>
+<li>The defaults are reproducible and documented scenarios. They are <strong>not validated</strong> against measured emissions or fuel use of any airport, and are not European average GSE emissions; lower values than the old table do not by themselves mean more accurate ones. The <a href="#sensitivity">Sensitivity</a> section shows how much the result moves with the main assumptions.</li>
+<li>GSE emissions depend on the airport: which stands have fixed power and pre-conditioned air, how much of the fleet is electric, its age, and the handling procedures. For a study, replace the defaults with the airport's own equipment and times with the <a href="../../gse_application/index.html">GSE application</a> (see <a href="#recommendations-for-a-study">Recommendations</a>).</li>
+</ul>
+<h2 id="calculation">Calculation<a class="headerlink" href="#calculation" title="Permanent link">&para;</a></h2>
+<p>For each movement with <code>gate_emissions_code</code> 1 at a gate (helicopters excluded), OpenALAQS looks up the rows of <code>default_gate_profiles</code> for the gate's type, the aircraft's group and the operation, one for GSE and one for GPU, and computes per pollutant (CO, HC, NOx, SOx, PM10):</p>
+<div class="highlight"><pre><span></span><code>grams = rate [g/h] x time [min] / 60
+</code></pre></div>
+<p>The emissions are placed on the gate polygon. An aircraft group without a row of its own takes the closest group name; when no name is close enough, it gets no GSE or GPU emissions (details in <a href="AIRCRAFT_EMISSIONS.html#gse-and-gpu">Aircraft emissions: GSE and GPU</a>).</p>
+<p>The GSE application computes the grams of each item of equipment in one operation, as in the sophisticated approach of ICAO Doc 9889 (Appendix 2 to Chapter 3, Eq. 3-A2-5):</p>
+<div class="highlight"><pre><span></span><code>grams = power [kW] x load factor x emission factor [g/kWh] x hours x count x deterioration factor
+</code></pre></div>
+<p>The deterioration factor applies to CO, HC, NOx and PM10, not to SOx, which follows the fuel burnt and its sulphur content. Diesel factors from the Guidebook are also multiplied by its transient adjustment factor (see <a href="#emission-factors">Emission factors</a>).</p>
+<p>The application writes, per category and class (GSE, GPU), the longest operating time of the items as <code>time</code> and the sum of their grams divided by <code>time</code> / 60 as the rate, so that OpenALAQS gets back the grams the application computed. The rate is derived from <code>time</code> as stored (2 decimals). The longest time is a device to carry the mass per operation; it is not an observed schedule of which items run at the same moment.</p>
+<p><strong>Time of the emissions.</strong> OpenALAQS puts all GSE and GPU emissions of a movement into the inventory period (usually one hour) that contains the movement's runway time, as for its other gate emissions; <code>time</code> changes the mass, not when it is emitted. The total over a study is that of the movements whose runway time lies in the study period, whatever the handling time before or after it. This follows ICAO's advice that the time course of GSE, GPU and APU emissions can follow that of the air traffic (Doc 9889, Chapter 4, 4.3.4). In reality the handling of an arrival continues after the landing hour and that of a departure starts before the take-off hour, so for a turnaround across an hour boundary (an arrival at 23:55, a night stop) part of the emissions falls into another hour than the one OpenALAQS uses. Annual means are hardly affected; hourly maxima can be, at hours with many arrivals or departures (Chapter 4, 4.3.2).</p>
+<p>When the application updates a study, it replaces the GSE and GPU rows of every category edited in its Assign GSE window or with at least one assigned item; a class with nothing emitting there (electric equipment, time 0, nothing assigned) gets a zero row, so that an earlier profile does not remain. Assigned items that cannot be calculated (no emission factor for their stage, power and fuel, invalid input, or hybrid fuel, which is not supported) stop the export unless the user confirms; rows exported anyway are marked "incomplete" in their <code>source</code>. The application also asks before it replaces a row of the user's own (not identical to a shipped row and not written by the application) or sets a row with emissions to zero. Details: <a href="../../gse_application/index.html#updating-a-study">GSE application: Updating a study</a>.</p>
+<h2 id="scope">Scope<a class="headerlink" href="#scope" title="Permanent link">&para;</a></h2>
+<p>The gate profiles hold the exhaust of the equipment at the stand, per arrival and per departure (ICAO Doc 9889, Appendix 2 to Chapter 3, section 2). They do not include:</p>
+<ul>
+<li>airside vehicle traffic on the service roads, including the travel of tractors and trucks to and from the stand (section 3 of that appendix; ICAO treats it like road traffic);</li>
+<li>maintenance operations (ICAO's Eq. 3-A2-5 includes them as a third type of operation);</li>
+<li>evaporative VOC of aircraft refuelling and de-icing (sections 4 and 5), and fuel farms (Appendix 3);</li>
+<li>the APU and main engine start, calculated separately (<a href="AIRCRAFT_EMISSIONS.html#apu-gse-and-engine-start">Aircraft emissions</a>); see <a href="#assumptions-and-their-effect">Assumptions</a>, item 12, for the overlap of APU and GPU;</li>
+<li>piston aircraft (PROPELLER) and helicopters, which get no gate profile: this is a gap of the defaults, not a statement that they use no equipment;</li>
+<li>non-volatile particle number (nvPM), which ICAO's Zurich example gives and which the PM10 mass here does not provide;</li>
+<li>CO2, which <code>default_gate_profiles</code> has no column for. The calculation module of the GSE application computes fuel and CO2 as a check, available from <code>build_default_gate_profiles.py --fuel-check</code> and to scripts; the application window and its CSV export do not show them (<a href="#fuel-and-co2-check">Fuel and CO2 check</a>).</li>
+</ul>
+<p>Electric equipment counts as zero: no exhaust at the stand, which is the boundary of a local air quality inventory, not the emissions of producing the electricity. Vehicles with on-road certified engines (cars, buses, many catering, lavatory and fuel trucks; Table 3-A2-1) get the non-road factors here; ICAO notes that on-road engines are regulated differently (Chapter 2, 2.4.11 to 2.4.13), so their factors are an approximation.</p>
+<h2 id="relation-to-icao-doc-9889">Relation to ICAO Doc 9889<a class="headerlink" href="#relation-to-icao-doc-9889" title="Permanent link">&para;</a></h2>
+<p>The latest edition is the third (2023), with Corrigendum 1 of 1 March 2024. The GSE application follows its sophisticated approach (Appendix 2 to Chapter 3, 2.18 to 2.20): emissions per item and per aircraft operation from power, load factor, emission factor, time and deterioration factor (Eq. 3-A2-5). Differences:</p>
+<table>
+<thead>
+<tr>
+<th>ICAO Doc 9889</th>
+<th>Here</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Eq. 3-A2-5 per unit</td>
+<td>times <code>count</code> units</td>
+<td>several units of a type at one aircraft</td>
+</tr>
+<tr>
+<td>Emission factor by engine type, fuel, age and technology (2.8); no source given for the sophisticated approach</td>
+<td>EMEP/EEA Guidebook 2023 Tier 3 factors, with its transient adjustment for low load (Table 3-14)</td>
+<td>GSE run at low and varying load; the Guidebook is the source ICAO cites for its fuel-based factors (Table 3-A2-5, 2013 edition)</td>
+</tr>
+<tr>
+<td>Deterioration factor on all pollutants</td>
+<td>not on SOx</td>
+<td>SOx follows the fuel sulphur</td>
+</tr>
+<tr>
+<td>Operations: arrival, departure, maintenance</td>
+<td>arrival and departure</td>
+<td><code>default_gate_profiles</code> has no maintenance operation</td>
+</tr>
+<tr>
+<td>Stand properties as separate attributes: boarding bridge, fixed 400 Hz, pre-conditioned air, hydrant, self-powered breakaway (Table 3-A2-3)</td>
+<td>three gate types (PIER, REMOTE, CARGO), each a bundle of these properties</td>
+<td>the gate type is the only stand attribute OpenALAQS has; see <a href="#assumptions-and-their-effect">Assumptions</a>, item 11</td>
+</tr>
+<tr>
+<td>Aircraft groups: wide-body, narrow-body, small commuter, cargo, general aviation (Table 3-A2-2)</td>
+<td>OpenALAQS aircraft groups; cargo is a gate type</td>
+<td>see <a href="#assumptions-and-their-effect">Assumptions</a>, items 10 and 11</td>
+</tr>
+</tbody>
+</table>
+<p>The test suite reproduces ICAO's two worked examples with the application's formula: passenger stairs over a year (2.17), 513 712.5 g NOx as printed; one stair operation (2.20), 11.59 g NOx, where ICAO prints 11.61 g (45 x 0.25 x 6.0 x 1.03 x 10/60 = 11.5875).</p>
+<h2 id="default-gate-profiles">Default gate profiles<a class="headerlink" href="#default-gate-profiles" title="Permanent link">&para;</a></h2>
+<h3 id="result-per-turnaround">Result per turnaround<a class="headerlink" href="#result-per-turnaround" title="Permanent link">&para;</a></h3>
+<p>Grams per turnaround (arrival and departure, GSE and GPU) from the shipped <code>default_gate_profiles</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Gate type</th>
+<th>Aircraft group</th>
+<th>NOx</th>
+<th>CO</th>
+<th>HC</th>
+<th>PM10</th>
+<th>SOx</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PIER</td>
+<td>JET SMALL, JET REGIONAL</td>
+<td>102</td>
+<td>94</td>
+<td>14.5</td>
+<td>9.8</td>
+<td>0.21</td>
+</tr>
+<tr>
+<td>PIER</td>
+<td>JET MEDIUM, JET LARGE</td>
+<td>150</td>
+<td>179</td>
+<td>24.7</td>
+<td>13.9</td>
+<td>0.44</td>
+</tr>
+<tr>
+<td>PIER</td>
+<td>TURBOPROP</td>
+<td>45</td>
+<td>39</td>
+<td>6.3</td>
+<td>4.5</td>
+<td>0.08</td>
+</tr>
+<tr>
+<td>PIER</td>
+<td>JET BUSINESS</td>
+<td>1</td>
+<td>2</td>
+<td>0.2</td>
+<td>0.0</td>
+<td>0.01</td>
+</tr>
+<tr>
+<td>REMOTE</td>
+<td>JET SMALL</td>
+<td>106</td>
+<td>113</td>
+<td>16.4</td>
+<td>10.0</td>
+<td>0.27</td>
+</tr>
+<tr>
+<td>REMOTE</td>
+<td>JET REGIONAL</td>
+<td>106</td>
+<td>109</td>
+<td>16.0</td>
+<td>10.0</td>
+<td>0.26</td>
+</tr>
+<tr>
+<td>REMOTE</td>
+<td>JET MEDIUM</td>
+<td>158</td>
+<td>210</td>
+<td>27.6</td>
+<td>14.4</td>
+<td>0.54</td>
+</tr>
+<tr>
+<td>REMOTE</td>
+<td>JET LARGE</td>
+<td>158</td>
+<td>213</td>
+<td>28.0</td>
+<td>14.4</td>
+<td>0.55</td>
+</tr>
+<tr>
+<td>REMOTE</td>
+<td>TURBOPROP</td>
+<td>50</td>
+<td>58</td>
+<td>8.0</td>
+<td>4.8</td>
+<td>0.15</td>
+</tr>
+<tr>
+<td>REMOTE</td>
+<td>JET BUSINESS</td>
+<td>7</td>
+<td>27</td>
+<td>2.3</td>
+<td>0.4</td>
+<td>0.09</td>
+</tr>
+<tr>
+<td>CARGO</td>
+<td>JET MEDIUM, JET LARGE</td>
+<td>82</td>
+<td>171</td>
+<td>21.2</td>
+<td>7.5</td>
+<td>0.46</td>
+</tr>
+<tr>
+<td>CARGO</td>
+<td>JET SMALL, JET REGIONAL</td>
+<td>37</td>
+<td>98</td>
+<td>11.0</td>
+<td>3.1</td>
+<td>0.28</td>
+</tr>
+<tr>
+<td>CARGO</td>
+<td>TURBOPROP, JET BUSINESS</td>
+<td>36</td>
+<td>93</td>
+<td>10.5</td>
+<td>3.0</td>
+<td>0.26</td>
+</tr>
+</tbody>
+</table>
+<p>PROPELLER (piston aircraft) and helicopters have no rows and get no GSE or GPU emissions.</p>
+<h3 id="comparison-with-published-values">Comparison with published values<a class="headerlink" href="#comparison-with-published-values" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Narrow-body</th>
+<th>Wide-body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shipped defaults, PIER and REMOTE</td>
+<td>0.10 to 0.11 kg NOx, 0.09 to 0.11 kg CO</td>
+<td>0.15 to 0.16 kg NOx, 0.18 to 0.21 kg CO</td>
+</tr>
+<tr>
+<td>ICAO Doc 9889 Table 3-A2-4, Zurich Airport, GSE technology 2005 to 2020 (fleet of gasoline, diesel, CNG and electric equipment)</td>
+<td>0.150 kg NOx, 0.100 kg CO</td>
+<td>0.400 kg NOx, 0.240 kg CO</td>
+</tr>
+<tr>
+<td>Same, GSE technology 1995 to 2010</td>
+<td>0.270 kg NOx, 0.900 kg CO</td>
+<td>0.440 kg NOx, 0.160 kg CO</td>
+</tr>
+<tr>
+<td>Buenos Aires Aeroparque times (Sznajderman et al. 2021) applied to the narrow-body REMOTE turnaround</td>
+<td>0.06 to 0.12 kg NOx, depending on how their times are read (per operation or per turnaround) and whether their engine powers and load factors are used</td>
+<td>not measured</td>
+</tr>
+</tbody>
+</table>
+<p>These comparisons are not a validation. The Zurich values are not independent of the defaults, since the GPU load factors are derived from Zurich's fuel data (item 7 below), and they rest on another fleet, other stands and other times. The Buenos Aires line applies that airport's activity data to the default equipment and factors: a sensitivity exercise, not measured emissions. A validation would need, for one airport, the same scope (stands, equipment counts, fuel, technology and times) and independent fuel records, telematics or emission measurements, with errors reported per class and pollutant.</p>
+<p>The wide-body values are below Zurich's (about 40 % of its NOx); see <a href="#assumptions-and-their-effect">Assumptions</a>, item 3. The defaults were not adjusted to agree with Zurich or any other airport.</p>
+<h3 id="fuel-and-co2-check">Fuel and CO2 check<a class="headerlink" href="#fuel-and-co2-check" title="Permanent link">&para;</a></h3>
+<p>The calculation module of the GSE application (<code>model/emissions.py</code>) also computes the fuel the equipment burns (energy x the Guidebook's fuel consumption of the factor row x its transient adjustment for fuel) and the CO2 (3.16 kg per kg of diesel, 3.197 for gasoline; ICAO Table 3-A2-5). They are a check for scripts and maintainers: the application window, its CSV export and <code>default_gate_profiles</code> do not carry them, and they are unknown (empty) for a category when a factor row has no fuel consumption. Per turnaround (arrival and departure, GSE and GPU), against Zurich's CO2 and NOx (ICAO Table 3-A2-4, GSE technology 2005 to 2020). Zurich's fuel is not published; it is inferred here as its CO2 / 3.16, which is only approximate for its fleet of gasoline, diesel, CNG and electric equipment:</p>
+<table>
+<thead>
+<tr>
+<th>Gate type, aircraft group</th>
+<th style="text-align: right;">Fuel (kg)</th>
+<th style="text-align: right;">CO2 (kg)</th>
+<th style="text-align: right;">Zurich CO2 (kg)</th>
+<th style="text-align: right;">CO2 / Zurich</th>
+<th style="text-align: right;">NOx (g)</th>
+<th style="text-align: right;">NOx per kg fuel (g)</th>
+<th style="text-align: right;">Zurich NOx per kg fuel (g)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pier, Jet Small</td>
+<td style="text-align: right;">10.5</td>
+<td style="text-align: right;">33.3</td>
+<td style="text-align: right;">17.2</td>
+<td style="text-align: right;">1.93</td>
+<td style="text-align: right;">102</td>
+<td style="text-align: right;">9.7</td>
+<td style="text-align: right;">27.6</td>
+</tr>
+<tr>
+<td>Remote, Jet Small</td>
+<td style="text-align: right;">13.4</td>
+<td style="text-align: right;">42.3</td>
+<td style="text-align: right;">17.2</td>
+<td style="text-align: right;">2.46</td>
+<td style="text-align: right;">106</td>
+<td style="text-align: right;">7.9</td>
+<td style="text-align: right;">27.6</td>
+</tr>
+<tr>
+<td>Pier, Jet Large</td>
+<td style="text-align: right;">22.0</td>
+<td style="text-align: right;">69.6</td>
+<td style="text-align: right;">41.5</td>
+<td style="text-align: right;">1.68</td>
+<td style="text-align: right;">150</td>
+<td style="text-align: right;">6.8</td>
+<td style="text-align: right;">30.5</td>
+</tr>
+<tr>
+<td>Remote, Jet Large</td>
+<td style="text-align: right;">27.3</td>
+<td style="text-align: right;">86.1</td>
+<td style="text-align: right;">41.5</td>
+<td style="text-align: right;">2.08</td>
+<td style="text-align: right;">158</td>
+<td style="text-align: right;">5.8</td>
+<td style="text-align: right;">30.5</td>
+</tr>
+</tbody>
+</table>
+<p>Reproduce with <code>python gse_application/model/database/build_default_gate_profiles.py --fuel-check</code>. The defaults burn about twice the fuel of Zurich's example, and emit 3 to 5 times less NOx per kg of fuel than inferred for Zurich. The table shows the arithmetic, not its cause. Possible reasons, not resolved without matched data: more combustion equipment and fewer electric units than Zurich, longer engine-on times or higher load factors than Zurich's operations, and emission factors (Stage IIIB to V) that assume the after-treatment works at low load: the Guidebook gives no transient adjustment from Stage IIIB on. For comparison, ICAO's European average for diesel GSE (Table 3-A2-5, from the Guidebook 2013) is 32.8 g NOx per kg of fuel. Where the airport's handlers report their fuel use, this check is the most direct test of a study's assumptions: compare the fuel of the assigned equipment over a year with the fuel records, for the same equipment and stands.</p>
+<p>The profiles shipped with 5.4.4 and earlier (54 rows, labelled "ALAQS GSE application combined with airports data for operating times (Zurich Bucharest Warsaw..)"; the data behind them are not in the repository) gave 0.4 to 2.4 kg NOx per turnaround at pier and remote stands, and no GSE or GPU emissions for cargo widebodies.</p>
+<h3 id="turnarounds">Turnarounds<a class="headerlink" href="#turnarounds" title="Permanent link">&para;</a></h3>
+<p>The shipped profiles are computed from the turnarounds in <a href="https://github.com/eurocontrol-asu/open_alaqs/blob/v5.5.0/gse_application/model/database/default_turnarounds.csv"><code>default_turnarounds.csv</code></a>. Operating times are the default times per turnaround that ACRP Report 149 proposes (Table 7 for passenger aircraft, Table 8 for cargo aircraft), one unit per equipment type as in those tables, except the passenger stairs at REMOTE stands: two units (front and rear door), three for JET LARGE. Equipment that works at arrival and at departure gets half of the time at each (an allocation assumption, item 9 below). Minutes per turnaround:</p>
+<table>
+<thead>
+<tr>
+<th>Equipment</th>
+<th>Narrow-body (JET SMALL, JET REGIONAL)</th>
+<th>Wide-body (JET MEDIUM, JET LARGE)</th>
+<th>Small-body (TURBOPROP)</th>
+<th>Cargo, wide-body</th>
+<th>Cargo, other groups</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPU (REMOTE, CARGO only)</td>
+<td>35</td>
+<td>55 (wide-body unit)</td>
+<td>35</td>
+<td>55 (wide-body unit)</td>
+<td>66</td>
+</tr>
+<tr>
+<td>Belt loader</td>
+<td>47</td>
+<td>42</td>
+<td>22</td>
+<td>23</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Baggage tractor</td>
+<td>28</td>
+<td>53</td>
+<td>13</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Cargo or container loader</td>
+<td></td>
+<td>50</td>
+<td></td>
+<td>91 (main deck loader)</td>
+<td>47</td>
+</tr>
+<tr>
+<td>Cargo tractor</td>
+<td></td>
+<td></td>
+<td></td>
+<td>29</td>
+<td>13</td>
+</tr>
+<tr>
+<td>Lavatory truck (arrival)</td>
+<td>8</td>
+<td>17</td>
+<td>4</td>
+<td>6</td>
+<td></td>
+</tr>
+<tr>
+<td>Cabin service (arrival)</td>
+<td>9</td>
+<td>11</td>
+<td></td>
+<td>3 (maintenance truck)</td>
+<td></td>
+</tr>
+<tr>
+<td>Water truck (departure)</td>
+<td>5</td>
+<td>5</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Catering truck (departure)</td>
+<td>21</td>
+<td>28</td>
+<td>6</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Fuel truck (departure)</td>
+<td>17</td>
+<td>37</td>
+<td>9</td>
+<td>24</td>
+<td>25</td>
+</tr>
+<tr>
+<td>Pushback (departure; PIER and CARGO)</td>
+<td>7</td>
+<td>12</td>
+<td>9</td>
+<td>7</td>
+<td>5</td>
+</tr>
+<tr>
+<td>Passenger stairs (REMOTE)</td>
+<td>2 x 6</td>
+<td>2 x 6 (JET LARGE 3 x 6)</td>
+<td>built-in</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>JET BUSINESS gets only a fuel truck (9 min), plus the GPU at REMOTE stands and the narrow-body cargo set at CARGO stands (ICAO Table 3-A2-2: general aviation has limited handling). The stairs take ICAO's typical 2 to 10 minutes per turn (Table 3-A2-1); ACRP did not observe stairs.</p>
+<p>Two times lie outside ICAO's typical service times (Table 3-A2-1, 10 to 50 minutes for loaders): the wide-body cargo main deck loader (91 min) and the belt loader of narrow-body cargo aircraft (4 min). Both are ACRP's Table 8 values and are kept as published; ICAO's ranges are typical values, not limits. CARGO JET BUSINESS and TURBOPROP take the narrow-body cargo set: it applies only to the movements at CARGO gates, not to all such aircraft.</p>
+<h3 id="turnaround-times-for-comparison">Turnaround times for comparison<a class="headerlink" href="#turnaround-times-for-comparison" title="Permanent link">&para;</a></h3>
+<p>The operating times of the equipment fit within the time an aircraft spends at the stand:</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Narrow-body or Medium</th>
+<th>Wide-body or Heavy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EUROCONTROL CODA, ECAC area, 2022, actual turnaround (off-block minus previous in-block; Standard Inputs for Economic Analyses, chapter 18)</td>
+<td>median 52 min (10th to 90th percentile 31 to 93); average 59 min (scheduled 50)</td>
+<td>median 106 min (67 to 168); average 134 min (scheduled 119)</td>
+</tr>
+<tr>
+<td>Madrid-Barajas, July and August 2016, scheduled turnaround of B737 and A319 to A321 (Rodríguez-Sanz and Herrera de la Cruz, ICAS 2020)</td>
+<td>low-cost airline: mean 49 min, median 35; network airline: mean 58 min, median 50</td>
+<td></td>
+</tr>
+<tr>
+<td>Airbus, A320 planning manual, as quoted by Picchi Scardaoni et al. (2021)</td>
+<td>full servicing 44 min, outstation 22 min</td>
+<td></td>
+</tr>
+<tr>
+<td>Defaults here, longest item per turnaround</td>
+<td>belt loader 47 min, GPU 35 min</td>
+<td>GPU 55 min, belt loader 42 min</td>
+</tr>
+</tbody>
+</table>
+<p>CODA's averages use cut-offs of 150 min (Medium) and 180 min (Heavy) to leave out night stops. Medium and Heavy are ICAO wake turbulence categories: Medium includes the regional jets and turboprops above 7 t, Heavy the wide-body jets.</p>
+<h2 id="defaults-of-the-gse-application">Defaults of the GSE application<a class="headerlink" href="#defaults-of-the-gse-application" title="Permanent link">&para;</a></h2>
+<p>The application's own data are in <code>gse_application/model/database/</code>; how to rebuild them is in its <a href="../../gse_application/model/database/index.html">maintainer notes</a>.</p>
+<h3 id="emission-factors">Emission factors<a class="headerlink" href="#emission-factors" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Source:</strong> EMEP/EEA Guidebook 2023, chapter 1.A.4, Tier 3 base factors for diesel machinery (Table 3-6, per power band and technology level) and for non-handheld 4-stroke gasoline engines (Table 3-8, classes SN3 and SN4). These are emissions of engines in service, not the type-approval limits; for example, CO of a 130 to 560 kW Stage I diesel engine is 1.5 g/kWh, against a limit of 5.0.</li>
+<li><strong>Rows:</strong> one per stage (Pre-Stage I, Stage I, II, IIIA, IIIB, IV, V), power band and fuel (Diesel, Gasoline). Where a stage did not apply at a power, the row holds the technology that was required there at the time:</li>
+<li>diesel below 19 kW, and Stage I from 19 to 37 kW: not regulated before Stage V, the Guidebook's "1991-Stage I" level;</li>
+<li>diesel 19 to 37 kW at Stage IIIB and IV: Stage IIIA;</li>
+<li>diesel 37 to 56 kW at Stage IV: Stage IIIB;</li>
+<li>diesel above 560 kW before Stage V: not regulated, the 130 to 560 kW "1991-Stage I" level;</li>
+<li>gasoline at the diesel stages IIIA to IV: the gasoline Stage II level.</li>
+<li><strong>Low load:</strong> diesel factors from the Guidebook are multiplied by its transient operation adjustment factor (Table 3-14), chosen by technology level and load factor (above 0.45, 0.25 to 0.45, below 0.25): for a Stage IIIA engine at load factor 0.25, CO x 2.05, NOx x 1.125, HC x 1.67, PM x 1.92. From Stage IIIB on the factor is 1.</li>
+<li><strong>Species:</strong> the Guidebook's VOC factor is used for HC, and for gasoline its TSP factor for PM10 (for diesel the PM factor); both are approximations of the species OpenALAQS reports.</li>
+<li><strong>SOx:</strong> 2 x sulphur content x fuel consumption (the Guidebook's method: all fuel sulphur emitted as SO2), with 10 mg/kg sulphur, the EU limit for diesel and petrol (Directive 98/70/EC) and for non-road gas oil since 2011 (Directive 2009/30/EC). For another fuel, <code>build_emission_factors.py --sulphur &lt;mg/kg&gt; --output &lt;file&gt;</code> writes a table to load in the application.</li>
+<li><strong>Gasoline class:</strong> the Guidebook gives gasoline factors by displacement, not power; SN3 (100 to 225 cm3) is used below 19 kW and SN4 (225 cm3 or more) from 19 kW. Portable generators of the default list's size fall in SN3 (Honda EU2200i: 2.2 kW, 121 cm3; EU3000iS: 3.0 kW, 196 cm3); a larger small engine may be SN4, whose CO factor is 25 % higher (438 against 350 g/kWh).</li>
+<li><strong>Items without a factor</strong> (an unknown stage, or a fuel such as CNG) are listed and stop the export unless the user confirms; Hybrid is not supported (enter the engine as Diesel or Gasoline with its share of the time).</li>
+<li>The EU type-approval limits (Stages I to V) are kept as a reference file (<code>gse_application/model/database/sources/eu_nonroad_diesel_limits.csv</code>); the application does not read it. Limits are not guaranteed upper bounds for engines in service, and a combined HC+NOx limit does not give a split between the two.</li>
+<li>The factors of the 5.4.4 application (type-approval limits of Stages I to IV, applied to every fuel) are in the history of <code>default_emission_factors.csv</code>; the profiles shipped with 5.4.4 are kept in <code>open_alaqs/database/data/legacy/default_gate_profiles_5.4.4.csv</code> (see <a href="#recommendations-for-a-study">Recommendations</a>, item 6).</li>
+</ul>
+<h3 id="equipment">Equipment<a class="headerlink" href="#equipment" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Power, load factor and fuel per item as in ICAO Doc 9889 Table 3-A2-1, or as in the earlier default list where an item was already there. The GPU load factor is derived from Zurich's fuel data (see <a href="#assumptions-and-their-effect">Assumptions</a>, item 7): 0.2 for the GPU of narrow-body, small-body and business aircraft, 0.3 for the wide-body GPU (same 142 kW unit, a separate item). Towbarless tugs are not in ICAO's table; their power (275 and 450 kW) lies within the manufacturer range for such tugs (Goldhofer: 231 to 291 kW up to 352 t, 390 to 520 kW up to 600 t).</li>
+<li>Stage: the stage in force in 2016 for each item's power, a scenario of a fleet about ten years old in 2026, not a measured distribution (transition provisions, exemptions and second-hand equipment mean that the stage in force at purchase need not be the engine installed): diesel below 19 kW not regulated (Pre-Stage I), 19 to 37 kW Stage IIIA, 37 to 56 kW Stage IIIB, from 56 kW Stage IV; gasoline below 19 kW Stage II, from 19 kW not regulated before Stage V (Pre-Stage I).</li>
+<li>Fuel: diesel for all engines except the cars and two small cleaning generators (gasoline); the baggage cart tractor is electric. ICAO lists diesel or gasoline for belt loaders and stairs; diesel is a scenario choice, not a fleet count. The gasoline factors are much higher for CO (438 g/kWh for SN4 against 1.5 to 2.2 for diesel): with gasoline belt loaders and stairs, CO per narrow-body remote turnaround rises from about 0.1 to 4 kg (<a href="#sensitivity">Sensitivity</a>).</li>
+<li>Default time of a new assignment (minutes per operation): for a narrow-body aircraft, from ACRP Table 7 (half of the time per turnaround for equipment that works at arrival and at departure); otherwise ICAO's typical time or 10 min.</li>
+<li>Deterioration factor: 1 (a new engine), a no-deterioration scenario; the application accepts 1 or more.</li>
+</ul>
+<h2 id="assumptions-and-their-effect">Assumptions and their effect<a class="headerlink" href="#assumptions-and-their-effect" title="Permanent link">&para;</a></h2>
+<p>The assumptions are choices for an illustrative default, to be replaced by the airport's data; none is a general fact about airports and none is prescribed by ICAO.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Assumption</th>
+<th>Effect</th>
+<th>What to do in a study</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The fleet is diesel, at the stage in force in 2016, with no electric equipment except the baggage cart tractor.</td>
+<td>In the Guidebook, a Stage I or II diesel engine of 56 to 560 kW emits 13 to 19 times more NOx per kWh than a Stage IV one; an electric item emits nothing at the gate.</td>
+<td>Set stage, fuel and power of each item from the operators' equipment lists.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Operating times are ACRP 149's averages at US airports, at the gate only. The travel of tractors and trucks to and from the gate (ACRP Table 13: 5 minutes on average at a medium airport) is not included; it belongs to the airside vehicle traffic.</td>
+<td>Times vary much between turnarounds (ACRP Table 5: belt loader 44 min on average with a standard deviation of 26 min).</td>
+<td>Use observed times (ACRP 149 Chapter 4 gives a survey protocol). ACRP Tables 10 and 11 give times for medium and large airports.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>One unit per equipment type, as in ACRP's tables. ACRP's observation form records each unit and each trip separately (its Appendix B; the example form lists six baggage tractor trips and two catering trucks for one MD-82 turnaround), but the report does not say whether its default time adds up the units of a type or averages them. If its times are equipment-minutes summed over the units, one unit is right; if they are per unit, one unit underestimates. ACRP's narrow-body times rest mostly on its own observations (up to 52 turnarounds per item); its wide-body times on earlier studies (2 to 7 turnarounds per item) and a 2004 survey at Philadelphia (11), with no observation of its own; its small-body times mostly on the Philadelphia survey (18) (its Appendix D, Table D-1).</td>
+<td>Where several loaders or tractors serve an aircraft at once, one unit underestimates the emissions; the wide-body result (0.15 to 0.16 kg NOx) is below Zurich's 0.400 kg.</td>
+<td>Set <code>count</code> and time from the airport's handling data; do not double by default. The <a href="#sensitivity">Sensitivity</a> table shows the effect of doubling the equipment-minutes.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>PIER stands have fixed 400 Hz power and pre-conditioned air: no GPU and no air climate unit. Fixed power is required: the EU Alternative Fuels Infrastructure Regulation (EU) 2023/1804, Article 12, requires electricity supply to stationary aircraft at all contact stands of TEN-T airports used for commercial air transport from 31 December 2024; this is a requirement on the supply, not evidence that it is used for every turnaround. Pre-conditioned air is not required by that regulation; it is installed at all 53 pier stands of Zurich (Flughafen Zürich 2018) and its use is mandatory where available at Amsterdam Schiphol (APU rules, 2024), but ACRP observed a mobile air conditioner for 41 min per narrow-body turnaround at US gates.</td>
+<td>Without pre-conditioned air, an air climate unit would add about 21 g NOx and 77 g CO per turnaround (150 kW, load 0.5, Stage IV).</td>
+<td>Check which pier stands have pre-conditioned air; assign the air climate unit to the PIER categories of the gates that lack it, and the GPU where fixed power is missing (outside the TEN-T airports).</td>
+</tr>
+<tr>
+<td>5</td>
+<td>REMOTE stands allow self-powered breakaway (no pushback) and passengers walk or are bused; buses are not included.</td>
+<td>Pushback would add 7 to 12 min of tug time per departure.</td>
+<td>Add the pushback tug or buses where they are used.</td>
+</tr>
+<tr>
+<td>6</td>
+<td>GPU at REMOTE and CARGO stands is a diesel unit; time: ACRP's 35 min (narrow-body, small-body), 55 min (wide-body cargo) and 66 min (narrow-body cargo). ACRP has no GPU time for wide-body passenger aircraft; 55 min is used.</td>
+<td>The GPU gives about 6 % of the NOx and 22 % of the CO of a narrow-body REMOTE turnaround. A GPU at a remote stand can run for most of the turnaround: Buenos Aires measured 78 min, and the median turnaround in Europe is 52 min for Medium and 106 min for Heavy aircraft (see <a href="#turnaround-times-for-comparison">Turnaround times</a>), against 35 and 55 min here. The same EU regulation requires electricity supply at the remote stands of TEN-T airports from 31 December 2029 (Member States may exempt airports with fewer than 10 000 commercial movements a year), produced without fossil fuels on site from 2030; its scope and exemptions at a given airport, and whether diesel GPUs are still used, have to be checked.</td>
+<td>Use the airport's GPU times and type; where GPUs serve the whole turnaround, the time at the stand (less the minutes the APU runs before departure) is the upper bound; set the GPU to Electric (no emissions) where fixed power or electric units serve the remote stands, or remove it where the aircraft use the APU (calculated separately).</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Load factors are ICAO's typical values (Table 3-A2-1) or those of the earlier default list: mostly 0.25; air climate unit and baggage tractor 0.5; fuel trucks and cabin cleaning 0.1. The GPU's are derived from Zurich's fuel data: 0.2 (narrow-body, small-body, business) and 0.3 (wide-body).</td>
+<td>Published load factors differ by more than ten times for the same equipment (ACRP Table 19: baggage tractor 0.02 to 0.55). The lowest (NESCAUM 2003) were computed from the fuel the equipment used over its hours of use, idling included, which is how ACRP's times are counted (engine on). Zurich's GPU figures point the same way: 19.1 kg CO2 per hour for short-haul aircraft (Flughafen Zürich 2018, Table 10) is 6.0 kg diesel per hour, about 20 to 24 kW, or a load factor of 0.14 to 0.17 for the 142 kW default GPU (0.29 to 0.34 for long-haul, 38.2 kg CO2/h); the rating of Zurich's GPUs is not stated. ICAO's 0.5, the top of its 15 to 50 % range, would give the GPU of a narrow-body REMOTE turnaround 17 g NOx instead of 7 g. The 0.2 and 0.3 are provisional: the derivation is indirect (unknown rating and specific fuel consumption of Zurich's GPUs) and is not a calibration. Load factors and times must share one basis: ACRP's engine-on times include idling, so load factors from productive work only would overestimate.</td>
+<td>Use load factors from fuel records or data loggers of the airport's equipment; for the GPU, the fuel used per hour of operation gives it directly.</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Emission factors are European averages for engines in service; no deterioration (factor 1).</td>
+<td>The Guidebook gives deterioration factors as a function of engine age and life (Table 3-11); old engines emit more.</td>
+<td>Set the deterioration factor of old equipment.</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Equipment that works at arrival and at departure gets half of its time at each.</td>
+<td>The total per turnaround does not change; the split between the arrival and the departure hour does.</td>
+<td>Split the time as observed where hourly results matter.</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Cargo groups other than wide-body take ACRP's narrow-body cargo set; JET BUSINESS gets minimal service. JET MEDIUM and JET LARGE share the wide-body set, JET REGIONAL the narrow-body set.</td>
+<td>Extrapolations, not observations.</td>
+<td>Use the airport's handling of these groups.</td>
+</tr>
+<tr>
+<td>11</td>
+<td>The gate type stands for a set of stand properties (ICAO Table 3-A2-3): PIER has a boarding bridge, fixed 400 Hz power and pre-conditioned air, and needs pushback; REMOTE has none of these, allows self-powered breakaway and gets stairs and a GPU; CARGO is a stand for freighters with a GPU and pushback.</td>
+<td>A stand that differs (a remote stand with fixed power, a pier stand without pre-conditioned air) gets the wrong equipment.</td>
+<td>Give such stands the gate type whose equipment they need, or assign the equipment of each gate type to match its stands; ICAO's properties are listed in <a href="#recommendations-for-a-study">Recommendations</a>, item 2.</td>
+</tr>
+<tr>
+<td>12</td>
+<td>At REMOTE stands both the APU (OpenALAQS default times from <code>default_apu_times</code>: 19 min at arrival and 22 min at departure for jets other than JET BUSINESS, 41 min per turnaround) and the GPU (17.5 or 27.5 min per operation) run.</td>
+<td>APU and GPU can both run during a turnaround (the APU at start-up, before departure and for air conditioning), so running both is not by itself double counting; but the default APU time is that of a stand without gate power. ICAO's APU estimates are 0.23 to 0.26 h per cycle (14 to 16 min) with gate power and 0.87 h (narrow-body) or 1.0 to 1.5 h (wide-body) without (Doc 9889, Appendix 1 to Chapter 3, Table 3-A1-4). For an A320neo (APU 131-9 in <code>default_aircraft_apu_ef</code>: 0.768 kg NOx/h, 0.564 kg CO/h), 41 min of APU give 525 g NOx and 386 g CO per turnaround, 14 to 16 min give 177 to 200 g NOx and 130 to 147 g CO; the GPU of the REMOTE JET SMALL profile gives 7 g NOx and 25 g CO. The APU time decides far more than the GPU. At PIER stands the defaults are consistent: no GPU, and APU times of at most 3 min at arrival and 8 min at departure.</td>
+<td>Decide per stand whether the aircraft use gate power (GPU or fixed) or the APU, and set the APU times (<code>default_apu_times</code>, or <code>apu_code</code>) and the GPU consistently, from the airport's rules on APU use. The defaults are not changed here.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sensitivity">Sensitivity<a class="headerlink" href="#sensitivity" title="Permanent link">&para;</a></h2>
+<p>Grams per turnaround (arrival plus departure, GSE plus GPU) when one assumption changes and the others stay at the defaults. Electric items stay electric. Reproduce with <code>python gse_application/model/database/build_default_gate_profiles.py --sensitivity</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th style="text-align: right;">Remote Jet Small NOx</th>
+<th style="text-align: right;">Remote Jet Small CO</th>
+<th style="text-align: right;">Remote Jet Small PM10</th>
+<th style="text-align: right;">Remote Jet Large NOx</th>
+<th style="text-align: right;">Remote Jet Large CO</th>
+<th style="text-align: right;">Remote Jet Large PM10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Defaults</td>
+<td style="text-align: right;">106</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;">10.0</td>
+<td style="text-align: right;">158</td>
+<td style="text-align: right;">213</td>
+<td style="text-align: right;">14.4</td>
+</tr>
+<tr>
+<td>All combustion items Stage IIIA</td>
+<td style="text-align: right;">236</td>
+<td style="text-align: right;">191</td>
+<td style="text-align: right;">21.6</td>
+<td style="text-align: right;">454</td>
+<td style="text-align: right;">369</td>
+<td style="text-align: right;">38.3</td>
+</tr>
+<tr>
+<td>All combustion items Stage V</td>
+<td style="text-align: right;">69</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">0.8</td>
+<td style="text-align: right;">107</td>
+<td style="text-align: right;">185</td>
+<td style="text-align: right;">1.6</td>
+</tr>
+<tr>
+<td>Load factors x 0.5</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">6.2</td>
+<td style="text-align: right;">84</td>
+<td style="text-align: right;">118</td>
+<td style="text-align: right;">8.9</td>
+</tr>
+<tr>
+<td>Load factors x 1.5 (at most 1)</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">169</td>
+<td style="text-align: right;">15.1</td>
+<td style="text-align: right;">237</td>
+<td style="text-align: right;">320</td>
+<td style="text-align: right;">21.6</td>
+</tr>
+<tr>
+<td>Equipment-minutes x 2 (two units, or time doubled)</td>
+<td style="text-align: right;">212</td>
+<td style="text-align: right;">225</td>
+<td style="text-align: right;">20.1</td>
+<td style="text-align: right;">316</td>
+<td style="text-align: right;">427</td>
+<td style="text-align: right;">28.8</td>
+</tr>
+<tr>
+<td>Deterioration factor 1.2 (not SOx)</td>
+<td style="text-align: right;">127</td>
+<td style="text-align: right;">135</td>
+<td style="text-align: right;">12.0</td>
+<td style="text-align: right;">190</td>
+<td style="text-align: right;">256</td>
+<td style="text-align: right;">17.3</td>
+</tr>
+<tr>
+<td>Belt loaders and stairs on gasoline (Pre-Stage I)</td>
+<td style="text-align: right;">85</td>
+<td style="text-align: right;">4156</td>
+<td style="text-align: right;">5.7</td>
+<td style="text-align: right;">143</td>
+<td style="text-align: right;">4580</td>
+<td style="text-align: right;">10.7</td>
+</tr>
+<tr>
+<td>GPU replaced by fixed electrical power</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">88</td>
+<td style="text-align: right;">9.6</td>
+<td style="text-align: right;">143</td>
+<td style="text-align: right;">155</td>
+<td style="text-align: right;">13.4</td>
+</tr>
+</tbody>
+</table>
+<p>The engine technology and the fuel of the belt loaders and stairs move the result most. The gasoline case changes the technology too (gasoline engines from 19 kW were not regulated before Stage V), so it is not a fuel-only comparison; its 21 to 37 times higher CO is a model uncertainty to resolve with the airport's fleet, not a sign that gasoline equipment is absent. The effect on an inventory depends on the airport's traffic mix and is not shown here.</p>
+<h2 id="recommendations-for-a-study">Recommendations for a study<a class="headerlink" href="#recommendations-for-a-study" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Equipment.</strong> Get the equipment lists of the ground handlers and operators: type, engine power, fuel, emission stage (or year of manufacture) and whether electric. Enter them in the GSE tab of the <a href="../../gse_application/index.html">GSE application</a>.</li>
+<li><strong>Stands.</strong> For each gate type, find which stands have fixed 400 Hz power, pre-conditioned air, a hydrant system and a boarding bridge (ICAO Doc 9889 Table 3-A2-3); they decide which equipment is needed.</li>
+<li><strong>Times and counts.</strong> Observe a sample of turnarounds per aircraft size, or ask the handlers, for the operating time and number of units of each item at arrival and at departure. ACRP Report 149 Chapter 4 describes how to collect them and how many observations are needed (its Table 5).</li>
+<li><strong>Assign and export.</strong> In the GSE application, assign the equipment to each category (aircraft group, gate type, arrival or departure) with its time and count, calculate, and update the study's <code>default_gate_profiles</code>. Categories you do not edit keep their rows; an edited category with nothing emitting gets zero rows. The application lists, before writing, any row of your own it would replace and any emissions it would set to zero.</li>
+<li><strong>Check.</strong> Compare the result per turnaround with the table <a href="#result-per-turnaround">above</a> and with ICAO's values; a large difference should be explained by the airport's equipment or procedures.</li>
+<li><strong>Existing studies.</strong> A study made with 5.4.4 or earlier keeps its old table, so its results can be reproduced. To take the new defaults while keeping the rows you added or exported: <code>python gse_application/model/database/apply_gate_profiles.py study.alaqs --dry-run</code> lists what would change, with NOx and CO per operation before and after, and without <code>--dry-run</code> the script writes a backup and replaces only rows that are exactly as shipped with OpenALAQS (compared on their whole content, so a shipped row you edited is kept; <code>--replace-modified</code> replaces it too). It stops, with nothing changed, if the study has two rows for one category and class, or if the profiles file is empty or invalid. <code>--profiles legacy</code> puts back the 5.4.4 set. Profiles exported by an earlier version of the GSE application must be recalculated (see <a href="../user/UPGRADING.html">Upgrading</a>).</li>
+</ol>
+<h2 id="how-the-data-were-checked">How the data were checked<a class="headerlink" href="#how-the-data-were-checked" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The source tables were compared cell by cell with the text of the published PDFs: Guidebook Table 3-6 (550 cells, pages 37 to 38), Table 3-8 rows SN3 and SN4 (108 cells, pages 39 to 40), Table 3-14 (45 cells, page 46); ICAO Doc 9889 Tables 3-A2-1 (page 3-A2-3) and 3-A2-4 (page 3-A2-6); ACRP Report 149 Tables 6 to 8 (pages 36 to 45). No differences.</li>
+<li>The equipment powers and load factors were compared with ICAO Doc 9889 Table 3-A2-1: they match its values or lie within its ranges, except the cargo loaders (62 and 59 kW against 60), cargo delivery (33 against 30) and the lavatory and water trucks (110 against 120), all values of the 5.4.4 list; the towbarless tugs (not in the table; manufacturer data); and items without a row in the table, with the values of the 5.4.4 list: cabin cleaning truck, van and vehicle, gear-mounted pushback tractor, line maintenance truck and the cleaning generators.</li>
+<li>The shipped profiles are rebuilt from the data by a script, and the test suite checks that the shipped table equals its output, that every stage has a factor at every power and fuel, that the factor table has no overlapping or incomplete rows, that SOx follows the fuel sulphur, the grams of one item computed by hand from the Guidebook's printed values, the ACRP times of the turnarounds, ICAO's two worked examples, the fuel and CO2 check table above, and that OpenALAQS (plugin) computes from the exported profiles the grams the application computed.</li>
+</ul>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
+<ul>
+<li>ICAO (2023). <em>Airport Air Quality Manual</em>, Doc 9889, 3rd edition, with Corrigendum 1 (1 March 2024). Chapter 2 (2.4.11 to 2.4.13), Appendix 1 to Chapter 3 (APU, Table 3-A1-4), Appendix 2 to Chapter 3 (Aircraft handling emissions), Chapter 4 (4.2.9, 4.3). <a href="https://www.icao.int/sites/default/files/environmental-protection/Documents/Publications/9889_cons_en.pdf">PDF</a></li>
+<li>KB Environmental Sciences (2015). <em>Improving Ground Support Equipment Operational Data for Airport Emissions Modeling</em>. ACRP Report 149, Transportation Research Board. <a href="https://doi.org/10.17226/22084">doi:10.17226/22084</a></li>
+<li>EEA (2023). <em>EMEP/EEA air pollutant emission inventory guidebook 2023</em>, chapter 1.A.4 Non-road mobile machinery. <a href="https://www.eea.europa.eu/en/analysis/publications/emep-eea-guidebook-2023/part-b-sectoral-guidance-chapters/1-energy/1-a-combustion/1-a-4-non-road">Chapter</a></li>
+<li>Sznajderman, L., Ramírez-Díaz, G., Di Bernardi, C. A. (2021). Influence of the Apron Parking Stand Management Policy on Aircraft and Ground Support Equipment (GSE) Gaseous Emissions at Airports. <em>Aerospace</em> 8(3), 87. <a href="https://doi.org/10.3390/aerospace8030087">doi:10.3390/aerospace8030087</a></li>
+<li>Directive 97/68/EC and Regulation (EU) 2016/1628 (emission limits of non-road engines); Directive 98/70/EC and Directive 2009/30/EC (fuel sulphur).</li>
+<li>Goldhofer, brochures of the »PHOENIX« AST-2 and AST-1X towbarless tractors (engine power).</li>
+<li>Regulation (EU) 2023/1804 on the deployment of alternative fuels infrastructure (AFIR), Article 12, electricity supply to stationary aircraft.</li>
+<li>Flughafen Zürich AG (2018). <em>Aircraft Ground Energy Systems at Zurich Airport</em>, version 3. <a href="https://media.flughafen-zuerich.ch/-/jssmedia/airport/portal/dokumente/das-unternehmen/politics-and-responsibility/environmental-protection/technische-berichte/2018_zrh_aircraft-ground-energy-system.pdf">PDF</a></li>
+<li>Royal Schiphol Group (2024). <em>Follow the APU rules</em>, factsheet.</li>
+<li>NESCAUM and CCAP (2003). <em>Controlling Airport-Related Air Pollution</em>, Table II-16, adjusted load factors.</li>
+<li>EUROCONTROL. <em>Standard Inputs for Economic Analyses</em>, chapter 18 Turnaround time. <a href="https://ansperformance.eu/economics/cba/standard-inputs/chapters/turnaround_time.html">Web</a></li>
+<li>Rodríguez-Sanz, Á., Herrera de la Cruz, J. A novel approach for turnaround time allocation based on reinforcement learning. ICAS 2020. <a href="https://www.icas.org/icas_archive/ICAS2020/data/papers/ICAS2020_1015_paper.pdf">PDF</a></li>
+<li>Picchi Scardaoni, M., Magnacca, F., Massai, A., Cipolla, V. (2021). Aircraft turnaround time estimation in early design phases. <em>Journal of Air Transport Management</em> 96, 102122.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="HELICOPTERS.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Helicopters">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Helicopters
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="STATIONARY_AND_ROAD.html" class="md-footer__link md-footer__link--next" aria-label="Next: Stationary sources and road traffic">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Stationary sources and road traffic
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      EUROCONTROL, European Union Public Licence v. 1.2 with amendments
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>
