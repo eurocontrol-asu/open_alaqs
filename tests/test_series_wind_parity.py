@@ -131,8 +131,8 @@ def test_csv_generation_reads_an_empty_speed_as_no_data(tmp_path):
     """The dialog's CSV path (austal_csv_generation.parse_meteo_csv) reads an
     empty WindSpeed cell as no data, as the plugin loader and the standalone
     do; before, it became 0.0, i.e. a calm."""
-    from open_alaqs.core.tools.austal_csv_generation import parse_meteo_csv
     from open_alaqs.core.interfaces.AmbientCondition import METEO_CSV_HEADERS
+    from open_alaqs.core.tools.austal_csv_generation import parse_meteo_csv
 
     cols = list(METEO_CSV_HEADERS)
     row = {c: "" for c in cols}
