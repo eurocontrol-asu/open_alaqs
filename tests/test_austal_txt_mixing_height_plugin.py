@@ -7,6 +7,7 @@ silently applies its own mixing height (test with AUSTAL 3.3.0).
 
 import datetime as dt
 import shutil
+import sqlite3
 
 import pytest
 from qgis.testing import start_app
@@ -51,6 +52,29 @@ def _reset():
 def _austal_txt(tmp_path, options, mixing_height):
     db = tmp_path / "generic_out.alaqs"
     shutil.copy(get_data_path("generic") / "generic_out.alaqs", db)
+    # meteo rows with a mixing height for the hours of the run: `hm ?` is
+    # declared only when an hour has one (AUSTAL stops otherwise)
+    con = sqlite3.connect(db)
+    for h in range(4):
+        con.execute(
+            "INSERT INTO tbl_InvMeteo (Scenario, DateTime, Temperature, Humidity,"
+            " RelativeHumidity, SeaLevelPressure, WindSpeed, WindDirection,"
+            " ObukhovLength, MixingHeight) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (
+                "generic",
+                f"2020-01-01 {h:02d}:00:00",
+                288.15,
+                0.008,
+                0.7,
+                101325,
+                5,
+                270,
+                -50,
+                800.0,
+            ),
+        )
+    con.commit()
+    con.close()
     ProjectDatabase().path = str(db)
     out = tmp_path / "austal"
     cfg = EmissionCalculationConfig(

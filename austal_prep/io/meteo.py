@@ -74,7 +74,9 @@ def load_meteo(
     A direction above 360 (999 in older converter output) with wind is a
     variable wind. Stability and mixing height fall back to:
       obukhov_length_m   = 99999   (neutral)
-      mixing_height_m    = 800.0   (default mixing layer depth)
+      mixing_height_m    = None    (not given: written as hm = 0 so that
+                                    AUSTAL computes its own, as the plugin
+                                    does; 800 m until December 2026)
     """
     df = pd.read_csv(meteo_csv, parse_dates=["timestamp"])
     # Deduplicate by timestamp BEFORE setting the index. When the meteo
@@ -100,7 +102,7 @@ def load_meteo(
         "wind_direction_deg": None,
         "wind_speed_ms": None,
         "obukhov_length_m": 99999.0,
-        "mixing_height_m": 800.0,
+        "mixing_height_m": None,
     }
 
     out: Dict[datetime, dict] = {}

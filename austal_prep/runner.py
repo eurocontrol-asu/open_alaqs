@@ -9,6 +9,7 @@ files in the output directory.
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
@@ -35,7 +36,10 @@ from austal_prep.writers.grid_files import (
     write_grid_per_hour_aircraft,
     write_grids_for_source,
 )
-from austal_prep.writers.series_dmna import write_series
+from austal_prep.writers.series_dmna import _series_wind_fields, write_series
+from open_alaqs.core.tools import austal_series_meteo as _asm
+
+_log = logging.getLogger(__name__)
 
 
 def _derive_timestamps(
@@ -365,6 +369,17 @@ def run_austal_prep(
     )
 
     # ---- Layer 3: writers ----
+    # `hm ?` only when the hm column will hold at least one mixing height
+    # (AUSTAL stops on a declared column without a positive value)
+    mixing_height_given = True
+    if study_config.mixing_height_included:
+        _hms = _series_wind_fields([meteo[ts] for ts in timestamps], study_config.z0)[3]
+        mixing_height_given = _asm.mixing_height_written(_hms)
+        if (
+            not mixing_height_given
+            and "NOSTANDARD" in (study_config.os_options or "").upper()
+        ):
+            _log.warning(_asm.NO_MIXING_HEIGHT_MESSAGE)
     write_austal_config(
         out_path=output_dir / "austal.txt",
         study=study_config,
@@ -372,6 +387,7 @@ def run_austal_prep(
         pollutants=pollutants,
         receptors=receptors,
         source_emits_pollutant=emit_mask,
+        mixing_height_given=mixing_height_given,
     )
 
     # In "hybrid" mode, aircraft sub-sources use per-hour spatial

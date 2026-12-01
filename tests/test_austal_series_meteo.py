@@ -351,3 +351,19 @@ def test_gap_height_between_absurd_heights_is_finite():
     )
     assert hms == [0.0, 0.0, 0.0] and stats["hm_not_given"] == 3
     assert all(math.isfinite(h) for h in hms)
+
+
+@pytest.mark.parametrize("lm", [1e308, -1e308, 1e6, -100000.0])
+def test_obukhov_length_beyond_neutral_is_written_neutral(lm):
+    """|L| above 99999 m is neutral (class III/1 in every z0 column) and is
+    written as 99999, which fits lm%7.1f (1e308 would take 311 characters)."""
+    _, _, lms, _, stats = A.series_wind([90], [3.0], [lm], 0.1)
+    assert lms == [A.LM_NEUTRAL] and stats["invalid"] == 0
+    assert len(f"{lms[0]:7.1f}") == 7
+    assert A.km_class(0.1, lm) == A.km_class(0.1, A.LM_NEUTRAL) == 3
+
+
+def test_mixing_height_written():
+    assert A.mixing_height_written([0.0, 800.0])
+    assert not A.mixing_height_written([0.0, 0.0])
+    assert not A.mixing_height_written([])

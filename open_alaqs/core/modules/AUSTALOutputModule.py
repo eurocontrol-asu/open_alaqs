@@ -1928,6 +1928,22 @@ class AUSTALDispersionModule(DispersionModule):
             return "PM-2" if plugin_pollutant == "PM10" else "PM-1"
         return plugin_pollutant
 
+    def _series_meteorology(self, sorted_dts):
+        """Wind, stability and mixing height to write for the hours
+        `sorted_dts`, by AUSTAL's AKTerm rules (austal_series_meteo, shared
+        with the standalone writer): gaps of 1 or 2 hours interpolated,
+        longer gaps invalid (lm = 0), calms and variable winds given a
+        direction, speed below 0.75 m/s raised to 0.7 m/s. Deterministic
+        (fixed seed), so austal.txt and series.dmna see the same values."""
+        return _asm.series_wind(
+            [self._series[d]["WindDirection"] for d in sorted_dts],
+            [self._series[d]["WindSpeed"] for d in sorted_dts],
+            [self._series[d]["ObukhovLength"] for d in sorted_dts],
+            float(self._roughness_level),
+            missing=[self._series[d].get("MeteoMissing", False) for d in sorted_dts],
+            mixing_heights=[self._series[d]["MixingHeight"] for d in sorted_dts],
+        )
+
     def writeInputFile(
         self,
         group_ids,
@@ -1975,11 +1991,17 @@ class AUSTALDispersionModule(DispersionModule):
             # AUSTAL uses the hm column of series.dmna only when austal.txt
             # declares `hm ?`, and only together with NOSTANDARD; without the
             # line it silently applies its own mixing height in every hour.
+            # Declared only when an hour has a mixing height: AUSTAL stops
+            # when the declared column has no positive value.
             if (
                 self.MixingHeightIncluded()
                 and "NOSTANDARD" in (self._options or "").upper()
             ):
-                f.write("hm\t?\t' mixing height (m) (set in series.dmna)\n")
+                hms = self._series_meteorology(list(self.getSortedResults().keys()))[3]
+                if _asm.mixing_height_written(hms):
+                    f.write("hm\t?\t' mixing height (m) (set in series.dmna)\n")
+                else:
+                    logger.warning(_asm.NO_MIXING_HEIGHT_MESSAGE)
             f.write("----------------- calculation grid\n")
             f.write(f"dd\t{self._mesh_width}\t' mesh width\n")
             f.write(
@@ -2151,19 +2173,8 @@ class AUSTALDispersionModule(DispersionModule):
             f.write("buff\t1000000\n")
             f.write("*\n")
 
-            # AUSTAL's AKTerm rules (austal_series_meteo): gaps of 1 or 2
-            # hours interpolated, longer gaps invalid (lm = 0), calms and
-            # variable winds given a direction, speed below 0.75 m/s raised
-            # to 0.7 m/s; shared with the standalone writer.
-            s_dirs, s_speeds, s_lms, s_hms, s_stats = _asm.series_wind(
-                [self._series[d]["WindDirection"] for d in sorted_dts],
-                [self._series[d]["WindSpeed"] for d in sorted_dts],
-                [self._series[d]["ObukhovLength"] for d in sorted_dts],
-                float(self._roughness_level),
-                missing=[
-                    self._series[d].get("MeteoMissing", False) for d in sorted_dts
-                ],
-                mixing_heights=[self._series[d]["MixingHeight"] for d in sorted_dts],
+            s_dirs, s_speeds, s_lms, s_hms, s_stats = self._series_meteorology(
+                sorted_dts
             )
             msg = _asm.availability_message(s_stats)
             if msg:

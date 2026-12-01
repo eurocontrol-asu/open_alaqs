@@ -69,6 +69,10 @@ LM_WRITTEN_ZERO = 0.05
 # u* and L (TalBlm.c, BlmParam: "if (hma <= 0) hm = getHm(ust, lmo)"), as it
 # does for an AKTerm, whose mixing height it never reads.
 HM_NOT_GIVEN = 0.0
+# |L| above LM_NEUTRAL is neutral and written as LM_NEUTRAL: 1/L is then below
+# 1e-5 1/m, neutral in every column of the Klug/Manier table (class III/1),
+# and the value fits lm%7.1f (1e308 would be written with 311 characters).
+LM_NEUTRAL = 99999.0
 # Mixing heights OpenALAQS writes as given (m): from the smallest value that
 # hm%7.1f does not write as 0.0 up to a bound of OpenALAQS (not of AUSTAL),
 # far above any convective boundary layer. Outside it a height is not given.
@@ -389,7 +393,8 @@ def series_wind(
     missing, not finite, negative or above U_MAX, when its direction is
     missing, not finite or negative while the speed is not 0, or when its
     Obukhov length is missing, not finite or would be written as 0.0
-    (|L| < 0.05 m; 0 is AUSTAL's own code for a missing hour). A speed of 0
+    (|L| < 0.05 m; 0 is AUSTAL's own code for a missing hour). An |L| above
+    LM_NEUTRAL is written as LM_NEUTRAL (neutral). A speed of 0
     is a calm whatever the direction (AUSTAL reads no direction for a calm).
     Direction 999 (or any value above 360) with wind is a variable wind. A
     mixing height outside HM_MIN to HM_MAX (0.05 m to 10 km), or not a
@@ -418,6 +423,8 @@ def series_wind(
             ua = None  # a negative speed is no data, not a calm
         if ra is not None and ra < 0:
             ra = None  # not a direction (0 to 360, or above 360: variable)
+        if lm is not None and abs(lm) > LM_NEUTRAL:
+            lm = LM_NEUTRAL  # neutral, class III/1 either way
         no_data = (
             missing[i]
             or ua is None
@@ -488,6 +495,23 @@ def availability_message(stats: dict) -> Optional[str]:
     )
 
 
+def mixing_height_written(mixing_heights) -> bool:
+    """True when at least one hour of the hm column (as series_wind returns
+    it) is a mixing height. AUSTAL stops when austal.txt declares `hm ?` and
+    no hour of the column is positive ("no valid values of HM found",
+    TalInp.c error 250, checked with AUSTAL 3.3.0), so the writers declare
+    `hm ?` only then; without it AUSTAL computes the height in every hour,
+    which is what an hm column of zeros asks for."""
+    return any(h > 0 for h in mixing_heights)
+
+
+NO_MIXING_HEIGHT_MESSAGE = (
+    "series.dmna: no hour has a mixing height between 0.05 m and 10 km, so "
+    "'hm ?' is left out of austal.txt and AUSTAL computes the mixing height "
+    "in every hour (AUSTAL stops when the hm column has no positive value)"
+)
+
+
 def mixing_height_message(stats: dict) -> Optional[str]:
     """A log line for a series with an hm column, or None."""
     n = stats.get("hm_not_given", 0)
@@ -495,7 +519,7 @@ def mixing_height_message(stats: dict) -> Optional[str]:
         return None
     return (
         f"series.dmna: {n} valid hour(s) without a mixing height (missing, "
-        "not a positive number, or a gap hour without two neighbours that "
+        "outside 0.05 m to 10 km, or a gap hour without two neighbours that "
         "have one) written as hm = 0; AUSTAL computes its own for them"
     )
 

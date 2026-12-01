@@ -69,3 +69,26 @@ def test_no_hm_line_without_nostandard(tmp_path):
 )
 def test_writes_mixing_height(included, os_options, expected):
     assert writes_mixing_height(included, os_options) is expected
+
+
+def test_no_mixing_height_given_leaves_hm_undeclared():
+    """AUSTAL stops when `hm ?` is declared and no hour of the column is
+    positive (TalInp.c error 250), so no line without a mixing height."""
+    assert writes_mixing_height(True, "NOSTANDARD", True) is True
+    assert writes_mixing_height(True, "NOSTANDARD", False) is False
+
+
+def test_write_austal_config_without_mixing_height_given(tmp_path):
+    study = AustalStudyConfig(
+        title="t", grid=GRID, os_options="NOSTANDARD;SCINOTAT;Kmax=1"
+    )
+    out = write_austal_config(
+        tmp_path / "austal.txt",
+        study,
+        ["01"],
+        ["nox"],
+        {"xp": [], "yp": [], "hp": []},
+        np.array([[True]]),
+        mixing_height_given=False,
+    )
+    assert _hm_lines(out.read_text().splitlines()) == []
