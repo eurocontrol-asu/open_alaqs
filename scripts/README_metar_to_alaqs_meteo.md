@@ -220,12 +220,15 @@ When `--lat` and `--lon` are supplied:
   before and the hour after night, whatever the sky. Sunrise and sunset are
   the times the sun's upper limb crosses the horizon (−0.833° with refraction).
   Until November 2026 the script switched at the horizon instead (night = sun
-  at or below 0° at mid-hour); the measured surface layer turns stable in the
-  evening, and stays stable in the morning, until the sun is about 10° up, so
-  the classes were an hour late in the evening and an hour early in the
-  morning (126 flux towers near airports, in the flux-tower evaluation made
-  for this change in 2026). `--day-night horizon` keeps the old
-  switch, to reproduce earlier files.
+  at or below 0° at mid-hour). In the flux-tower evaluation made for this
+  change in 2026 (126 towers near airports, pooled by solar elevation), the
+  measured surface layer was stable on average up to a solar elevation of
+  about 10°, in the evening and in the morning, so the horizon switch turned
+  the classes stable too late in the evening and unstable too early in the
+  morning. The one-hour offsets are Pasquill's definition, not fitted to
+  these towers, and the pooled evidence does not fix them to the hour at a
+  given site. `--day-night horizon` keeps the old switch, to reproduce
+  earlier classes.
 * **Cloud cover** in oktas is the maximum coverage among the METAR sky
   groups (FEW=2, SCT=4, BKN=6, OVC=8, VV=8). Absence of cloud groups is
   treated as 0 oktas (clear).

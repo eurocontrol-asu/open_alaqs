@@ -107,6 +107,14 @@ class AmbientCondition:
             if "MixingHeight" in val
             else conversion.convertFeetToMeters(3000.0)
         )
+        # Whether a mixing height was given: a missing one keeps the 3000 ft
+        # above for the emission code (mixing-height cut of the cycle), but
+        # the AUSTAL series writer writes it as not given (hm = 0, AUSTAL
+        # computes its own) instead of the 3000 ft default.
+        self._mixing_height_given = (
+            "MixingHeight" in val
+            and conversion.convertToFloat(val["MixingHeight"]) is not None
+        )
         self._speed_of_sound_in_m_s = (
             conversion.convertToFloat(val["SpeedOfSound"], default=340.29)
             if "SpeedOfSound" in val
@@ -119,8 +127,9 @@ class AmbientCondition:
         # stability (the default meteo, hand-made files) have always meant
         # neutral; reading them as hours without data would leave AUSTAL no
         # valid hour. A missing wind, in contrast, is no data. An explicit 0
-        # or an infinite value is kept: the series writer writes such an hour
-        # as invalid (lm = 0), AUSTAL's code for an hour without data.
+        # or an infinite value is kept: for the series writer such an hour has
+        # no data (lm = 0 is AUSTAL's code for that), so the gap rule applies
+        # (interpolated in a gap of 1 or 2 hours, otherwise invalid).
         obukhov = (
             conversion.convertToFloat(
                 val["ObukhovLength"], default=NEUTRAL_OBUKHOV_LENGTH_M
@@ -202,6 +211,12 @@ class AmbientCondition:
 
     def setMixingHeight(self, var):
         self._mixing_height_m = var
+        self._mixing_height_given = var is not None
+
+    def isMixingHeightGiven(self):
+        """False when the meteo row had no usable mixing height (the value is
+        then the 3000 ft default of the emission code)."""
+        return getattr(self, "_mixing_height_given", True)
 
     def getSpeedOfSound(self):
         return self._speed_of_sound_in_m_s

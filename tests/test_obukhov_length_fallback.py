@@ -3,8 +3,9 @@
 A row without an Obukhov length (column absent, cell empty or NaN) is
 neutral, 99999 m: a deliberate compatibility fallback, meteo files made
 without stability have always been read as neutral. An explicit 0 or an
-infinite value is kept by the readers and the series writer writes the hour
-as invalid (lm = 0), AUSTAL's code for an hour without data. Text that is not
+infinite value is kept by the readers and is no data for the series writer
+(lm = 0 is AUSTAL's code for that): the gap rule applies, interpolated in a
+gap of 1 or 2 hours, otherwise invalid. Text that is not
 a number is neutral in the plugin (AmbientCondition, the dialog's CSV path)
 and stops the standalone loader with an error.
 """

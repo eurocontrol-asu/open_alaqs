@@ -792,7 +792,7 @@ class AUSTALDispersionModule(DispersionModule):
                             "WindDirection": None,
                             "WindSpeed": None,
                             "ObukhovLength": 99999.0,
-                            "MixingHeight": 914.4,
+                            "MixingHeight": None,
                             "MeteoMissing": True,
                         }
                     )
@@ -1281,7 +1281,13 @@ class AUSTALDispersionModule(DispersionModule):
                     else None
                 ),
                 "ObukhovLength": ambient_conditions.getObukhovLength(),
-                "MixingHeight": ambient_conditions.getMixingHeight(),
+                # None when the row has none: written as hm = 0 (AUSTAL
+                # computes its own), not as the 3000 ft default
+                "MixingHeight": (
+                    ambient_conditions.getMixingHeight()
+                    if ambient_conditions.isMixingHeightGiven()
+                    else None
+                ),
                 "MeteoMissing": _meteo_row_missing(ambient_conditions, start_dt),
             }
         )
@@ -2162,6 +2168,10 @@ class AUSTALDispersionModule(DispersionModule):
             msg = _asm.availability_message(s_stats)
             if msg:
                 logger.info(msg)
+            if self.MixingHeightIncluded():
+                msg = _asm.mixing_height_message(s_stats)
+                if msg:
+                    logger.info(msg)
             if s_stats["availability"] < _asm.AVAILABILITY_TA_LUFT:
                 logger.warning(
                     "series.dmna: %.1f %% of the hours have valid meteorology; "
@@ -2176,10 +2186,9 @@ class AUSTALDispersionModule(DispersionModule):
                 row_parts.append(f"{s_speeds[h_idx]:5.1f}")
                 row_parts.append(f"{s_lms[h_idx]:7.1f}")
                 if self.MixingHeightIncluded():
-                    hm = s_hms[h_idx]
-                    if hm is None:
-                        hm = self._series[dt_str]["MixingHeight"]
-                    row_parts.append(f"{hm:7.1f}")
+                    # as series_wind gives it: 0 where none is given
+                    # (AUSTAL computes its own), never the row's raw value
+                    row_parts.append(f"{s_hms[h_idx]:7.1f}")
 
                 # iq columns
                 for kind, key, _label in slot_meta:

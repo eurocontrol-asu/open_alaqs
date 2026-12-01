@@ -217,6 +217,9 @@ def write_series(
     msg = _asm.availability_message(w_stats)
     if msg:
         _log.info(msg)
+    msg = _asm.mixing_height_message(w_stats) if mixing_height_included else None
+    if msg:
+        _log.info(msg)
     if w_stats["availability"] < _asm.AVAILABILITY_TA_LUFT:
         _log.warning(
             "series.dmna: %.1f %% of the hours have valid meteorology; TA Luft "
@@ -225,17 +228,15 @@ def write_series(
             100.0 * w_stats["availability"],
         )
     for h_idx, ts in enumerate(timestamps):
-        meteo_row = meteo[ts]
         cols: List[str] = []
         cols.append(_timestamp_string(ts - t_delta))
         cols.append(f"{w_dirs[h_idx]:5.0f}")
         cols.append(f"{w_speeds[h_idx]:5.1f}")
         cols.append(f"{w_lms[h_idx]:7.1f}")
         if mixing_height_included:
-            hm = w_hms[h_idx]
-            if hm is None:
-                hm = meteo_row["mixing_height_m"]
-            cols.append(f"{hm:7.1f}")
+            # as series_wind gives it: 0 where none is given (AUSTAL computes
+            # its own), never the row's raw value
+            cols.append(f"{w_hms[h_idx]:7.1f}")
         # Per-source iq column: which eNNNN.dmna file to read for
         # this hour. In time_indexed mode there's only e0001.dmna per
         # source, so iq=1 always. In legacy mode iq numbers hours
