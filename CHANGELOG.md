@@ -121,7 +121,8 @@ ISO 8601.
     stays neutral, 99999 m, in all three readers;
   - the mixing height column (with Include Mixing Height) is written as
     given when between 0.05 m and 10 km and as 0 otherwise, so AUSTAL
-    computes its own; a
+    computes its own (and `hm ?` is left out of austal.txt when no hour has
+    one, since AUSTAL stops on a declared column without a positive value); a
     gap hour takes it from its two neighbours only; invalid hours get 0.
     Before, a row without one gave 914.4 m (3000 ft), and the hours added
     to complete a day 914.4 m.
@@ -156,9 +157,10 @@ ISO 8601.
 - METAR converter: day and night as Pasquill (1961) defines them (night from one
   hour before sunset to one hour after sunrise, class D in the hour either
   side; `--day-night pasquill`, the default). The script switched between its
-  day and night tables at the horizon, an hour late in the evening and an hour
-  early in the morning against measured stability (126 flux towers near
-  airports). `--day-night horizon` keeps the old switch. Classes, Obukhov
+  day and night tables at the horizon, so hours with the sun just above it
+  got day classes, where measured stability (126 flux tower-airport pairs,
+  pooled by solar elevation) was stable on average up to about 10°.
+  `--day-night horizon` keeps the old switch. Classes, Obukhov
   length and mixing height change in the hours around sunrise and sunset.
 - METAR converter: the station and time of a report come from its header
   (station code followed by the `DDHHMMZ` group), which must start the

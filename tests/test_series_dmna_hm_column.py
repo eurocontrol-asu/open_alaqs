@@ -106,7 +106,10 @@ def _plugin_env():
         pass
 
 
-def test_plugin_hm_column(tmp_path, _plugin_env):
+def _plugin_run(tmp_path, mixing_heights):
+    """Plugin AUSTAL export through the emission calculation, one meteo row
+    per hour from 2020-01-01 00:00 with these mixing heights (wind 5 m/s
+    from 270, L -50). Returns (rows of series.dmna, text of austal.txt)."""
     from open_alaqs.core.alaqsdblite import ProjectDatabase
     from open_alaqs.core.EmissionCalculatorService import (
         EmissionCalculationConfig,
@@ -116,18 +119,16 @@ def test_plugin_hm_column(tmp_path, _plugin_env):
 
     db = tmp_path / "generic_out.alaqs"
     shutil.copy(get_data_path("generic") / "generic_out.alaqs", db)
-    # six hours of meteo with mixing heights 800, NULL, -5, infinity, 0.01
-    # (written 0.0 by hm%7.1f) and 1e308 (above HM_MAX)
     con = sqlite3.connect(db)
     con.execute("DELETE FROM tbl_InvMeteo")
-    for i, mh in enumerate([800.0, None, -5.0, 1e999, 0.01, 1e308]):
+    for i, mh in enumerate(mixing_heights):
         con.execute(
             "INSERT INTO tbl_InvMeteo (Scenario, DateTime, Temperature, Humidity,"
             " RelativeHumidity, SeaLevelPressure, WindSpeed, WindDirection,"
             " ObukhovLength, MixingHeight) VALUES (?,?,?,?,?,?,?,?,?,?)",
             (
                 "generic",
-                f"2020-01-01 0{i}:00:00",
+                f"2020-01-01 {i:02d}:00:00",
                 288.15,
                 0.008,
                 0.7,
@@ -156,7 +157,9 @@ def test_plugin_hm_column(tmp_path, _plugin_env):
     cfg = EmissionCalculationConfig(
         db_path=str(db),
         start_dt_inclusive=dt.datetime(2020, 1, 1),
-        end_dt_inclusive=dt.datetime(2020, 1, 1, 5),
+        # periods are [t, t + 1 h) up to the end: one per meteo row
+        end_dt_inclusive=dt.datetime(2020, 1, 1)
+        + dt.timedelta(hours=len(mixing_heights)),
         time_interval=dt.timedelta(hours=1),
         pollutant="NOx",
         method="bymode",
@@ -172,12 +175,38 @@ def test_plugin_hm_column(tmp_path, _plugin_env):
     }
     res = EmissionCalculatorService().calculate_emissions(cfg)
     assert res.success, res.error_message
-    rows = _rows((out / "series.dmna").read_text())
-    hms = [r[4] for r in rows]
-    assert "800.0" in hms
-    assert set(hms) <= {"800.0", "0.0"}, hms
-    # NULL, -5, infinity, 0.01 and 1e308 (and the hours added)
-    assert hms.count("0.0") >= 5
+    return (
+        _rows((out / "series.dmna").read_text()),
+        (out / "austal.txt").read_text(),
+    )
+
+
+def test_plugin_hm_column(tmp_path, _plugin_env):
+    """Each meteo hour, matched by its time stamp (hour end in series.dmna):
+    800 is written as given; NULL, -5, infinity, 0.01 (written 0.0 by
+    hm%7.1f) and 1e308 (above HM_MAX) are written as 0 with the hour's own
+    wind and L. The hours added to complete the day are invalid, hm 0."""
+    mhs = [800.0, None, -5.0, 1e999, 0.01, 1e308]
+    rows, austal_txt = _plugin_run(tmp_path, mhs)
+    by_te = {r[0]: r for r in rows}
+    for i, mh in enumerate(mhs):
+        te, ra, ua, lm, hm = by_te[f"2020-01-01.{i + 1:02d}:00:00"][:5]
+        assert (ra, ua, lm) == ("270", "5.0", "-50.0"), (i, ra, ua, lm)
+        assert hm == ("800.0" if i == 0 else "0.0"), (i, mh, hm)
+    meteo_te = {f"2020-01-01.{i + 1:02d}:00:00" for i in range(len(mhs))}
+    added = [r for r in rows if r[0] not in meteo_te]
+    assert added  # the rest of the day
+    assert {(r[3], r[4]) for r in added} == {("0.0", "0.0")}
+    assert "hm\t?" in austal_txt
+
+
+def test_plugin_without_any_mixing_height_leaves_hm_undeclared(tmp_path, _plugin_env):
+    """No hour with a mixing height: AUSTAL would stop on a declared hm
+    column of zeros (TalInp.c error 250), so `hm ?` is left out and AUSTAL
+    computes the mixing height in every hour."""
+    rows, austal_txt = _plugin_run(tmp_path, [None, -5.0, 0.01])
+    assert {r[4] for r in rows} == {"0.0"}
+    assert "hm\t?" not in austal_txt
 
 
 def test_ambient_condition_mixing_height_given():
@@ -223,3 +252,54 @@ def test_dialog_csv_path_empty_mixing_height_is_not_given(tmp_path):
 def test_standalone_hm_outside_range(tmp_path):
     rows = _standalone(tmp_path, [0.01, 1e308, 10000.0, 0.05])
     assert [r[4] for r in rows] == ["0.0", "0.0", "10000.0", "0.1"]
+
+
+def test_plugin_and_standalone_readers_give_the_same_hm(tmp_path):
+    """The same mixing-height cells through the dialog's CSV path (as the
+    plugin passes them: None when not given) and the standalone loader give
+    the same hm column. A missing cell was 800 m in the standalone loader."""
+    from austal_prep.io.meteo import load_meteo
+    from austal_prep.writers.series_dmna import _series_wind_fields
+    from open_alaqs.core.interfaces.AmbientCondition import METEO_CSV_HEADERS
+    from open_alaqs.core.tools import austal_series_meteo as A
+    from open_alaqs.core.tools.austal_csv_generation import parse_meteo_csv
+
+    cells = ["800", "", "-5", "0.01", "20000", "600"]
+    ts = [T0 + dt.timedelta(hours=i) for i in range(len(cells))]
+    cols = list(METEO_CSV_HEADERS)
+    lines = [",".join(cols)]
+    for t, mh in zip(ts, cells):
+        row = {c: "" for c in cols}
+        row.update(
+            {
+                "Scenario": "default",
+                "DateTime(YYYY-mm-dd hh:mm:ss)": t.strftime("%Y-%m-%d %H:%M:%S"),
+                "WindSpeed(m/s)": "3",
+                "WindDirection(degrees)": "240",
+                "ObukhovLength(m)": "-50",
+                "MixingHeight(m)": mh,
+            }
+        )
+        lines.append(",".join(row[c] for c in cols))
+    p1 = tmp_path / "dialog.csv"
+    p1.write_text("\n".join(lines) + "\n")
+    acs = [ac for _, ac in sorted(parse_meteo_csv(str(p1)).items())]
+    plugin = A.series_wind(
+        [ac.getWindDirection() for ac in acs],
+        [ac.getWindSpeed() for ac in acs],
+        [ac.getObukhovLength() for ac in acs],
+        0.1,
+        mixing_heights=[
+            ac.getMixingHeight() if ac.isMixingHeightGiven() else None for ac in acs
+        ],
+    )
+    p2 = tmp_path / "standalone.csv"
+    p2.write_text(
+        "timestamp,wind_direction_deg,wind_speed_ms,obukhov_length_m,mixing_height_m\n"
+        + "".join(f"{t:%Y-%m-%d %H:%M:%S},240,3,-50,{mh}\n" for t, mh in zip(ts, cells))
+    )
+    rows = load_meteo(p2, ts, mixing_height_included=True)
+    assert rows[ts[1]]["mixing_height_m"] is None
+    standalone = _series_wind_fields([rows[t] for t in ts], 0.1)
+    assert plugin[3] == standalone[3] == [800.0, 0.0, 0.0, 0.0, 0.0, 600.0]
+    assert plugin[:3] == standalone[:3]

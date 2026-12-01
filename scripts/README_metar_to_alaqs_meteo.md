@@ -220,13 +220,12 @@ When `--lat` and `--lon` are supplied:
   before and the hour after night, whatever the sky. Sunrise and sunset are
   the times the sun's upper limb crosses the horizon (−0.833° with refraction).
   Until November 2026 the script switched at the horizon instead (night = sun
-  at or below 0° at mid-hour). In the flux-tower evaluation made for this
-  change in 2026 (126 towers near airports, morning and evening hours
+  at or below 0° at mid-hour), so an hour with the sun between 0° and about
+  10° got a class of the day table. In the flux-tower evaluation made for
+  this change in 2026 (126 tower-airport pairs, morning and evening hours
   pooled by solar elevation), the measured surface layer was stable on
-  average up to a solar elevation of about 10°, so the horizon switch turned
-  the classes stable too late in the evening and unstable too early in the
-  morning. The pooled evidence does not separate the morning from the
-  evening. The one-hour offsets are Pasquill's definition, not fitted to
+  average up to a solar elevation of about 10°. The pooled evidence does
+  not show whether the error is larger in the morning or in the evening. The one-hour offsets are Pasquill's definition, not fitted to
   these towers, and the pooled evidence does not fix them to the hour at a
   given site. `--day-night horizon` keeps the old switch, to reproduce
   earlier classes.

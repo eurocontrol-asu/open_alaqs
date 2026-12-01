@@ -39,7 +39,9 @@ from austal_prep.writers._pollutants import (
 )
 
 
-def writes_mixing_height(mixing_height_included: bool, os_options: str) -> bool:
+def writes_mixing_height(
+    mixing_height_included: bool, os_options: str, mixing_height_given: bool = True
+) -> bool:
     """True when austal.txt must carry the line `hm ?`.
 
     series.dmna gets an hm column when mixing_height_included is set,
@@ -50,9 +52,16 @@ def writes_mixing_height(mixing_height_included: bool, os_options: str) -> bool:
     constant 914.4 m column gave identical concentrations in every
     hour). The parameter is
     effective only with the option NOSTANDARD (AUSTAL manual 3.1.1), so
-    the line is written only when both are present.
+    the line is written only when both are present, and only when at least
+    one hour has a mixing height (`mixing_height_given`): AUSTAL stops when
+    the declared column has no positive value (austal_series_meteo.
+    mixing_height_written).
     """
-    return bool(mixing_height_included) and "NOSTANDARD" in (os_options or "").upper()
+    return (
+        bool(mixing_height_included)
+        and "NOSTANDARD" in (os_options or "").upper()
+        and bool(mixing_height_given)
+    )
 
 
 def write_austal_config(
@@ -62,6 +71,7 @@ def write_austal_config(
     pollutants: List[str],
     receptors: Dict[str, List[float]],  # {"xp": [...], "yp": [...], "hp": [...]}
     source_emits_pollutant: np.ndarray,  # (n_sources, n_pollutants) boolean
+    mixing_height_given: bool = True,
 ) -> Path:
     """Write austal.txt to out_path. Returns out_path on success.
 
@@ -94,7 +104,9 @@ def write_austal_config(
     add(f"z0\t{f(study.z0)}\t' roughness length (m)")
     add(f"d0\t{f(study.d0)}\t' displacement height (m)")
     add(f"ha\t{f(study.ha)}\t' anemometer height (m)")
-    if writes_mixing_height(study.mixing_height_included, study.os_options):
+    if writes_mixing_height(
+        study.mixing_height_included, study.os_options, mixing_height_given
+    ):
         add("hm\t?\t' mixing height (m) (set in series.dmna)")
 
     add("----------------- calculation grid")
