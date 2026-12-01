@@ -4,7 +4,14 @@ All notable changes to Open-ALAQS are listed here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) loosely; dates are
 ISO 8601.
 
-## [Unreleased]
+## [5.5.0] - 2026-12-01
+
+Upgrading a 5.4.4 study: see
+[Upgrading from 5.4.4](documents/user/UPGRADING.md#upgrading-from-544).
+Results change: AUSTAL runs (meteorology written by AUSTAL's own rules),
+gate emissions of new studies (new default gate profiles) and profiles
+exported by the GSE application. METAR meteo files written by earlier
+versions of the converter must be regenerated.
 
 ### Fixed
 

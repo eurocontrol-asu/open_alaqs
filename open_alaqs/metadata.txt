@@ -9,7 +9,7 @@ qgisMaximumVersion=4.99
 supportsQt6=True
 description=An open-source local air quality model
 
-version=5.4.4
+version=5.5.0
 author=Eurocontrol
 email=open-alaqs@eurocontrol.int
 
@@ -22,7 +22,9 @@ repository=https://github.com/eurocontrol-asu/open_alaqs
 # Recommended items:
 
 hasProcessingProvider=no
-changelog=5.4.4
+changelog=5.5.0
+    Results change; see "Upgrading from 5.4.4" in the user guide. AUSTAL: series.dmna is written with AUSTAL's own AKTerm rules for calms, variable winds, low winds and gaps (compared with the AUSTAL 3.3.0 program); gaps of 1 or 2 hours are interpolated and longer ones are invalid hours, an empty wind is no longer a calm or north, and with Include Mixing Height a missing height lets AUSTAL compute its own. METAR converter: AUSTAL's wind rules, station and time from the report header, wind in m/s and km/h, day and night as Pasquill defines them, classical night table by default; regenerate METAR meteo files made with earlier versions. Gate emissions: new default gate profiles from EMEP/EEA Guidebook 2023 factors and ACRP 149 turnarounds for new studies (existing studies keep theirs; apply_gate_profiles.py updates them), and the GSE application's export now gives OpenALAQS the emissions it calculated.
+    5.4.4
     Fixes; results do not change. Emissions Inventory Analysis: AUSTAL enabled after a table, time series or map had been shown now runs (the cached calculation was reused and no AUSTAL input file was written). Calculate Emissions Inventory writes the period row of tbl_InvPeriod (it stayed empty). See "Upgrading from 5.4.3" in the user guide.
     5.4.3
     Custom airport in Study Setup: a code that is not in the airport list is announced as a custom airport (name, coordinates and elevation typed by the user, country optional), with a Zoom to coordinates button; Import OSM data then searches around the coordinates instead of looking the code up. Training example: the stored parking and roadway COPERT factors now equal what Recalculate gives (the tutorial values change; aircraft, point and area sources do not). Standalone and Dataiku library: receptor heights are read from the receptor CSV (every receptor was at 1.5 m). See "Upgrading from 5.4.2" in the user guide.
