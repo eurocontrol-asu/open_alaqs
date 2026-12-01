@@ -120,7 +120,8 @@ ISO 8601.
     calm or a variable wind; a row without an Obukhov length (or with NaN)
     stays neutral, 99999 m, in all three readers;
   - the mixing height column (with Include Mixing Height) is written as
-    given when positive and as 0 otherwise, so AUSTAL computes its own; a
+    given when between 0.05 m and 10 km and as 0 otherwise, so AUSTAL
+    computes its own; a
     gap hour takes it from its two neighbours only; invalid hours get 0.
     Before, a row without one gave 914.4 m (3000 ft), and the hours added
     to complete a day 914.4 m.

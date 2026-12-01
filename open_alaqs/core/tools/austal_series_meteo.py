@@ -69,6 +69,11 @@ LM_WRITTEN_ZERO = 0.05
 # u* and L (TalBlm.c, BlmParam: "if (hma <= 0) hm = getHm(ust, lmo)"), as it
 # does for an AKTerm, whose mixing height it never reads.
 HM_NOT_GIVEN = 0.0
+# Mixing heights OpenALAQS writes as given (m): from the smallest value that
+# hm%7.1f does not write as 0.0 up to a bound of OpenALAQS (not of AUSTAL),
+# far above any convective boundary layer. Outside it a height is not given.
+HM_MIN = 0.05
+HM_MAX = 10000.0
 
 # TA Luft roughness classes and Obukhov lengths per Klug/Manier class
 # (TalInp.c lines 155 to 162). Rows: class 1 (I, very stable) to 6 (V, very
@@ -387,8 +392,8 @@ def series_wind(
     (|L| < 0.05 m; 0 is AUSTAL's own code for a missing hour). A speed of 0
     is a calm whatever the direction (AUSTAL reads no direction for a calm).
     Direction 999 (or any value above 360) with wind is a variable wind. A
-    mixing height that is not a finite positive number is treated as not
-    given. Raises ValueError for a roughness length z0 that is not a finite
+    mixing height outside HM_MIN to HM_MAX (0.05 m to 10 km), or not a
+    number, is treated as not given. Raises ValueError for a roughness length z0 that is not a finite
     positive number.
 
     Returns (directions, speeds, obukhov, mixing_heights, stats) where the
@@ -407,7 +412,7 @@ def series_wind(
     for i in range(n):
         ua, ra, lm = _finite(speeds[i]), _finite(directions[i]), _finite(obukhov[i])
         hm = _finite(hms[i])
-        if hm is not None and hm <= 0:
+        if hm is not None and not HM_MIN <= hm <= HM_MAX:
             hm = None
         if ua is not None and not 0 <= ua <= U_MAX:
             ua = None  # a negative speed is no data, not a calm

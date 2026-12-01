@@ -116,10 +116,11 @@ def test_plugin_hm_column(tmp_path, _plugin_env):
 
     db = tmp_path / "generic_out.alaqs"
     shutil.copy(get_data_path("generic") / "generic_out.alaqs", db)
-    # four hours of meteo with mixing heights 800, NULL, -5 and infinity
+    # six hours of meteo with mixing heights 800, NULL, -5, infinity, 0.01
+    # (written 0.0 by hm%7.1f) and 1e308 (above HM_MAX)
     con = sqlite3.connect(db)
     con.execute("DELETE FROM tbl_InvMeteo")
-    for i, mh in enumerate([800.0, None, -5.0, 1e999]):
+    for i, mh in enumerate([800.0, None, -5.0, 1e999, 0.01, 1e308]):
         con.execute(
             "INSERT INTO tbl_InvMeteo (Scenario, DateTime, Temperature, Humidity,"
             " RelativeHumidity, SeaLevelPressure, WindSpeed, WindDirection,"
@@ -155,7 +156,7 @@ def test_plugin_hm_column(tmp_path, _plugin_env):
     cfg = EmissionCalculationConfig(
         db_path=str(db),
         start_dt_inclusive=dt.datetime(2020, 1, 1),
-        end_dt_inclusive=dt.datetime(2020, 1, 1, 3),
+        end_dt_inclusive=dt.datetime(2020, 1, 1, 5),
         time_interval=dt.timedelta(hours=1),
         pollutant="NOx",
         method="bymode",
@@ -175,7 +176,8 @@ def test_plugin_hm_column(tmp_path, _plugin_env):
     hms = [r[4] for r in rows]
     assert "800.0" in hms
     assert set(hms) <= {"800.0", "0.0"}, hms
-    assert hms.count("0.0") >= 3  # NULL, -5 and infinity (and hours added)
+    # NULL, -5, infinity, 0.01 and 1e308 (and the hours added)
+    assert hms.count("0.0") >= 5
 
 
 def test_ambient_condition_mixing_height_given():
@@ -216,3 +218,8 @@ def test_dialog_csv_path_empty_mixing_height_is_not_given(tmp_path):
     p.write_text("\n".join(lines) + "\n")
     acs = [ac for _, ac in sorted(parse_meteo_csv(str(p)).items())]
     assert [ac.isMixingHeightGiven() for ac in acs] == [True, False]
+
+
+def test_standalone_hm_outside_range(tmp_path):
+    rows = _standalone(tmp_path, [0.01, 1e308, 10000.0, 0.05])
+    assert [r[4] for r in rows] == ["0.0", "0.0", "10000.0", "0.1"]

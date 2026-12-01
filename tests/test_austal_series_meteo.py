@@ -6,6 +6,7 @@ explicit series.dmna literally, "als umgesetzte AKTerm" (program description
 produce.
 """
 
+import math
 import random
 
 import pytest
@@ -323,3 +324,30 @@ def test_speed_count_includes_gap_hours():
     # neighbours 0.5 and 0.6 m/s (raised), gap 0.55 m/s (raised too)
     *_, stats = A.series_wind([100, None, 120], [0.5, None, 0.6], [50, 0, 50], 0.1)
     assert stats["gap_interpolated"] == 1 and stats["speed_raised"] == 3
+
+
+@pytest.mark.parametrize("hm", [0.01, 0.049, 1e308, 10000.1])
+def test_mixing_height_outside_range_is_not_given(hm):
+    """Below 0.05 m hm%7.1f writes 0.0; above 10 km is OpenALAQS's bound."""
+    *_, hms, stats = A.series_wind([90], [3.0], [50], 0.1, mixing_heights=[hm])
+    assert hms == [0.0] and stats["hm_not_given"] == 1
+
+
+@pytest.mark.parametrize("hm", [0.05, 10000.0])
+def test_mixing_height_at_range_ends_is_written(hm):
+    *_, hms, stats = A.series_wind([90], [3.0], [50], 0.1, mixing_heights=[hm])
+    assert hms == [hm] and float(f"{hms[0]:7.1f}") > 0
+
+
+def test_gap_height_between_absurd_heights_is_finite():
+    """The review's case: neighbours of 1e308 are not given, so the gap hour
+    has no height (no overflow to infinity)."""
+    *_, hms, stats = A.series_wind(
+        [90, None, 90],
+        [2, None, 2],
+        [50, 0, 50],
+        0.1,
+        mixing_heights=[1e308, 999, 1e308],
+    )
+    assert hms == [0.0, 0.0, 0.0] and stats["hm_not_given"] == 3
+    assert all(math.isfinite(h) for h in hms)
